@@ -112,6 +112,7 @@
         }
         .slider-viewport textarea {
             user-select: text;
+            touch-action: auto;
         }
         .slider-track {
             display: flex;
@@ -236,7 +237,17 @@
                                 </span>
                             </div>
 
-                            <textarea id="transcript-box-Privat" rows="4" readonly placeholder="Tippe unten auf Start und sprich deinen privaten Gedanken frei ein..." class="w-full input-privat rounded-2xl p-4 text-lg sm:text-xl font-medium text-white placeholder-slate-500 resize-none focus:outline-none leading-relaxed"></textarea>
+                            <textarea id="transcript-box-Privat" rows="4" placeholder="Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen Gedanken direkt einzugeben..." onkeydown="handleTextareaKeydown(event, 'Privat')" class="w-full input-privat rounded-2xl p-4 text-base sm:text-lg font-medium text-white placeholder-slate-500 resize-none focus:outline-none leading-relaxed"></textarea>
+
+                            <!-- Aktionsleiste für manuelle Texteingabe -->
+                            <div class="mt-3 flex items-center justify-between gap-2">
+                                <button type="button" onclick="clearManualText('Privat')" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-eraser"></i> Leeren
+                                </button>
+                                <button type="button" id="btn-save-manual-Privat" onclick="saveManualText('Privat')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white btn-grad-privat flex items-center gap-1.5 active:scale-95 transition-all">
+                                    <i class="fa-solid fa-check"></i> Gedanken speichern
+                                </button>
+                            </div>
 
                             <!-- Wellenform (nur während Aufnahme sichtbar) -->
                             <div id="waveform-wrapper-Privat" class="hidden mt-4 rounded-2xl input-privat px-3 py-2 flex items-center justify-center">
@@ -297,7 +308,17 @@
                                 </span>
                             </div>
 
-                            <textarea id="transcript-box-Arbeit" rows="4" readonly placeholder="Tippe unten auf Start und sprich deinen geschäftlichen Gedanken frei ein..." class="w-full input-arbeit rounded-2xl p-4 text-lg sm:text-xl font-medium text-white placeholder-slate-500 resize-none focus:outline-none leading-relaxed"></textarea>
+                            <textarea id="transcript-box-Arbeit" rows="4" placeholder="Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen geschäftlichen Gedanken direkt einzugeben..." onkeydown="handleTextareaKeydown(event, 'Arbeit')" class="w-full input-arbeit rounded-2xl p-4 text-base sm:text-lg font-medium text-white placeholder-slate-500 resize-none focus:outline-none leading-relaxed"></textarea>
+
+                            <!-- Aktionsleiste für manuelle Texteingabe -->
+                            <div class="mt-3 flex items-center justify-between gap-2">
+                                <button type="button" onclick="clearManualText('Arbeit')" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-eraser"></i> Leeren
+                                </button>
+                                <button type="button" id="btn-save-manual-Arbeit" onclick="saveManualText('Arbeit')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white btn-grad-arbeit flex items-center gap-1.5 active:scale-95 transition-all">
+                                    <i class="fa-solid fa-check"></i> Gedanken speichern
+                                </button>
+                            </div>
 
                             <!-- Wellenform (nur während Aufnahme sichtbar) -->
                             <div id="waveform-wrapper-Arbeit" class="hidden mt-4 rounded-2xl input-arbeit px-3 py-2 flex items-center justify-center">
@@ -429,6 +450,12 @@
         let notes = [];
         let isRecording = false;
         let isTranscribing = false;
+        let preTypedText = '';
+
+        const DEFAULT_PLACEHOLDERS = {
+            Privat: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen Gedanken direkt einzugeben...',
+            Arbeit: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen geschäftlichen Gedanken direkt einzugeben...'
+        };
 
         // Standard-Spracherkennung (bereinigt gegen Doppel-/Dreifach-Aufnahme)
         let recognition = null;
@@ -904,11 +931,14 @@
 
         async function startSilentMediaRecording(mode) {
             try {
+                // Ohne echoCancellation vermeidet Android das Umschalten in dumpfe Telefon-Qualität
                 const stream = await navigator.mediaDevices.getUserMedia({
                     audio: {
-                        echoCancellation: true,
+                        echoCancellation: false,
                         noiseSuppression: true,
-                        autoGainControl: true
+                        autoGainControl: true,
+                        channelCount: 1,
+                        sampleRate: 48000
                     }
                 });
 
@@ -931,9 +961,16 @@
                     }
                 }
 
-                mediaRecorder = selectedMime
-                    ? new MediaRecorder(stream, { mimeType: selectedMime })
-                    : new MediaRecorder(stream);
+                try {
+                    const recorderOpts = selectedMime
+                        ? { mimeType: selectedMime, audioBitsPerSecond: 128000 }
+                        : { audioBitsPerSecond: 128000 };
+                    mediaRecorder = new MediaRecorder(stream, recorderOpts);
+                } catch (optErr) {
+                    mediaRecorder = selectedMime
+                        ? new MediaRecorder(stream, { mimeType: selectedMime })
+                        : new MediaRecorder(stream);
+                }
 
                 mediaRecorder.ondataavailable = (e) => {
                     if (e.data && e.data.size > 0) {
@@ -961,7 +998,9 @@
 
                 const box = document.getElementById(`transcript-box-${mode}`);
                 if (box) {
-                    box.value = '🔇 Lautlose Aufnahme aktiv – sprich ganz entspannt (auch mit Pausen)...';
+                    preTypedText = box.value.trim();
+                    box.readOnly = true;
+                    box.placeholder = '🔇 Lautlose Aufnahme aktiv – sprich ganz entspannt (auch mit Pausen)...';
                 }
 
                 mediaRecorder.start(250);
@@ -969,6 +1008,11 @@
                 updateRecordButtonUI(mode, true);
                 startWaveform(mode, analyserNode);
             } catch (err) {
+                const box = document.getElementById(`transcript-box-${mode}`);
+                if (box) {
+                    box.readOnly = false;
+                    box.placeholder = DEFAULT_PLACEHOLDERS[mode];
+                }
                 if (mediaStream) {
                     mediaStream.getTracks().forEach(t => t.stop());
                     mediaStream = null;
@@ -1014,21 +1058,29 @@
 
             if (!autoSave || !recordedBlob || recordedBlob.size < 300) {
                 audioChunks = [];
-                if (box) box.value = '';
+                if (box) {
+                    box.readOnly = false;
+                    box.placeholder = DEFAULT_PLACEHOLDERS[activeMode];
+                }
                 return;
             }
 
             const apiKey = getGeminiKey();
             if (!apiKey) {
                 audioChunks = [];
-                if (box) box.value = '';
+                if (box) {
+                    box.readOnly = false;
+                    box.placeholder = DEFAULT_PLACEHOLDERS[activeMode];
+                }
                 showToast('Kein API-Key gefunden.', 'error');
                 return;
             }
 
             isTranscribing = true;
             setTranscribingUI(activeMode, true);
-            if (box) box.value = '⏳ Wandle deine Aufnahme lautlos in Text um...';
+            if (box) {
+                box.placeholder = '⏳ Wandle deine Aufnahme lautlos in Text um...';
+            }
 
             try {
                 const base64Audio = await blobToBase64(recordedBlob);
@@ -1044,7 +1096,7 @@
                     contents: [{
                         parts: [
                             {
-                                text: 'Transkribiere diese deutsche Sprachaufnahme wortgetreu in gut lesbaren Text mit natürlicher Zeichensetzung. Gib ausschließlich den gesprochenen Text zurück – ohne Einleitung, ohne Kommentare und ohne Anführungszeichen. Falls keine verständliche Sprache zu hören ist, gib exakt LEER zurück.'
+                                text: 'Du bist ein präzises deutsches Diktier-System. Transkribiere die Sprachaufnahme exakt auf Deutsch mit sinnvoller Groß-/Kleinschreibung und natürlicher Zeichensetzung. Nutze den Satzzusammenhang, um ähnlich klingende deutsche Wörter richtig zu erkennen, ohne Inhalte hinzuzufügen oder wegzulassen. Gib ausschließlich den transkribierten Text zurück – ohne Einleitung oder Anführungszeichen. Falls überhaupt keine Sprache hörbar ist, antworte exakt mit LEER.'
                             },
                             {
                                 inline_data: {
@@ -1055,7 +1107,7 @@
                         ]
                     }],
                     generationConfig: {
-                        temperature: 0.1
+                        temperature: 0.0
                     }
                 });
 
@@ -1093,20 +1145,59 @@
                     .trim();
 
                 if (!rawText || rawText === 'LEER') {
-                    if (box) box.value = '';
+                    if (box) box.value = preTypedText;
                     showToast('Keine verständliche Sprache erkannt.', 'info');
                 } else {
-                    if (box) box.value = rawText;
-                    await saveNote(rawText, activeMode);
+                    const combinedText = joinClean(preTypedText, rawText);
+                    preTypedText = '';
+                    if (box) box.value = '';
+                    await saveNote(combinedText, activeMode);
                 }
             } catch (err) {
-                if (box) box.value = '';
+                if (box) box.value = preTypedText;
                 showToast(`Transkriptions-Fehler: ${err.message || 'Bitte API-Key prüfen'}`, 'error');
             } finally {
                 audioChunks = [];
                 isTranscribing = false;
                 setTranscribingUI(activeMode, false);
-                if (box) box.value = '';
+                if (box) {
+                    box.readOnly = false;
+                    box.placeholder = DEFAULT_PLACEHOLDERS[activeMode];
+                }
+            }
+        }
+
+        function clearManualText(mode) {
+            if (isRecording || isTranscribing) return;
+            const box = document.getElementById(`transcript-box-${mode}`);
+            if (box) {
+                box.value = '';
+                box.focus();
+            }
+        }
+
+        async function saveManualText(mode) {
+            if (isTranscribing) return;
+            if (isRecording) {
+                stopRecording(true);
+                return;
+            }
+            const targetMode = mode || currentMode;
+            const box = document.getElementById(`transcript-box-${targetMode}`);
+            const text = box ? box.value.trim() : '';
+            if (!text) {
+                showToast('Bitte erst einen Gedanken eingeben oder einsprechen.', 'info');
+                if (box) box.focus();
+                return;
+            }
+            box.blur();
+            await saveNote(text, targetMode);
+        }
+
+        function handleTextareaKeydown(event, mode) {
+            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                event.preventDefault();
+                saveManualText(mode);
             }
         }
 
@@ -1134,10 +1225,10 @@
             recognition = createSpeechRecognition();
             if (!recognition) return;
 
-            committedText = '';
-            currentUtterance = '';
             const box = document.getElementById(`transcript-box-${recordingMode}`);
-            if (box) box.value = '';
+            committedText = box ? box.value.trim() : '';
+            currentUtterance = '';
+            if (box) box.readOnly = true;
 
             isRecording = true;
             updateRecordButtonUI(recordingMode, true);
@@ -1175,7 +1266,10 @@
             }
 
             const box = document.getElementById(`transcript-box-${activeMode}`);
-            if (box) box.value = '';
+            if (box) {
+                box.readOnly = false;
+                box.value = '';
+            }
 
             if (autoSave && finalText.length > 0) {
                 saveNote(finalText, activeMode);
