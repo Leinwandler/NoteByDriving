@@ -155,6 +155,46 @@
         }
     </style>
 </head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast-Benachrichtigung -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-4 transition-all duration-300">
+        <div class="theme-card rounded-2xl px-4 py-2.5 shadow-2xl flex items-center gap-2.5">
+            <i id="toast-icon" class="fa-solid fa-circle-info theme-accent-text text-lg"></i>
+            <span id="toast-msg" class="text-xs sm:text-sm font-semibold text-white">Hinweis</span>
+        </div>
+    </div>
+
+    <!-- Kopfbereich mit Logo, Status & Drive-Einstellungen -->
+    <header class="w-full border-b border-white/5 bg-black/20 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-2xl theme-gradient flex items-center justify-center text-white shadow-lg shrink-0">
+                    <i class="fa-solid fa-microphone-lines text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">DriveNote</h1>
+                        <span id="sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal
+                        </span>
+                    </div>
+                    <p id="engine-subtitle" class="text-[11px] text-slate-400 truncate">Sprachnotizen • Google Drive Sync</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="syncWithDrive(true)" class="w-9 h-9 rounded-xl theme-card flex items-center justify-center text-slate-300 hover:text-white transition-colors" title="Mit Google Drive synchronisieren">
+                    <i id="sync-icon" class="fa-solid fa-arrows-rotate text-xs"></i>
+                </button>
+                <button onclick="openSettingsModal()" class="h-9 px-3 rounded-xl theme-card flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-white transition-colors">
+                    <i class="fa-solid fa-gear theme-accent-text"></i>
+                    <span>Drive</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
     <!-- Hauptbereich mit echtem Seiten-Slider (Privat <-> Geschäftlich) -->
     <main class="flex-1 w-full flex flex-col pt-4">
 
@@ -327,15 +367,18 @@
                     <label class="block text-xs font-semibold text-slate-300 mb-1">Geheimes Token</label>
                     <input id="input-drive-token" type="password" placeholder="DEIN_GEHEIMES_TOKEN" class="w-full theme-input rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none">
                 </div>
-            </div>
 
-            <div class="flex items-center justify-between gap-2 mt-6">
-                <button onclick="clearDriveSettings()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors">
-                    Trennen
-                </button>
-                <div class="flex items-center gap-2">
-                    <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/5">Abbrechen</button>
-                    <button onclick="saveDriveSettings()" class="px-5 py-2 rounded-xl text-xs font-bold text-white theme-btn-primary">Speichern & Sync</button>
+                <div class="pt-3 mt-2 border-t border-white/10">
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-semibold text-emerald-300">
+                            <i class="fa-solid fa-volume-xmark mr-1"></i>Optional: Lautlos-Modus (kein Mikrofon-Klackern)
+                        </label>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-[11px] underline text-indigo-300 hover:text-white">Gratis Key holen</a>
+                    </div>
+                    <input id="input-gemini-key" type="password" placeholder="Gemini API-Key (AIza...)" class="w-full theme-input rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none">
+                    <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                        Android erzwingt bei der Standard-Browser-Spracherkennung bei jeder Sprechpause einen System-Ton. Mit einem kostenlosen Gemini-Key bleibt das Mikrofon durchgehend lautlos offen – auch bei langen Denkpausen.
+                    </p>
                 </div>
             </div>
         </div>
@@ -348,14 +391,26 @@
         const STORAGE_NOTES_KEY = 'drivenote_html_notes_v1';
         const STORAGE_URL_KEY = 'drivenote_apps_script_url';
         const STORAGE_TOKEN_KEY = 'drivenote_apps_script_token';
+        const STORAGE_GEMINI_KEY = 'drivenote_gemini_api_key';
 
         let currentMode = 'Privat'; // 'Privat' oder 'Arbeit'
         let recordingMode = 'Privat';
         let notes = [];
         let isRecording = false;
+        let isTranscribing = false;
+
+        // Standard-Spracherkennung (bereinigt gegen Doppel-/Dreifach-Aufnahme)
         let recognition = null;
-        let baseBuffer = '';
-        let currentSessionText = '';
+        let committedText = '';
+        let currentUtterance = '';
+        let restartTimer = null;
+
+        // Lautlos-Modus (MediaRecorder + echte Live-Wellenform über Gemini)
+        let mediaRecorder = null;
+        let mediaStream = null;
+        let audioChunks = [];
+        let audioCtx = null;
+        let analyserNode = null;
         let waveAnimId = null;
 
         // ==========================================
@@ -504,7 +559,7 @@
             }
         }
 
-        function startWaveform(mode) {
+        function startWaveform(mode, liveAnalyser = null) {
             const wrapper = document.getElementById(`waveform-wrapper-${mode}`);
             wrapper.classList.remove('hidden');
             resizeWaveformCanvas(mode);
@@ -513,11 +568,16 @@
             const ctx = canvas.getContext('2d');
             let phase = 0;
             const isBusiness = mode === 'Arbeit';
+            const freqData = liveAnalyser ? new Uint8Array(liveAnalyser.frequencyBinCount) : null;
 
             function draw() {
                 if (!isRecording) return;
                 waveAnimId = requestAnimationFrame(draw);
                 phase += 0.14;
+
+                if (liveAnalyser && freqData) {
+                    liveAnalyser.getByteFrequencyData(freqData);
+                }
 
                 const w = canvas.width;
                 const h = canvas.height;
@@ -540,11 +600,18 @@
                 ctx.fillStyle = grad;
 
                 for (let i = 0; i < barCount; i++) {
-                    const wave1 = Math.sin(phase + i * 0.35);
-                    const wave2 = Math.cos(phase * 1.4 - i * 0.22);
-                    const normalized = (wave1 * 0.6 + wave2 * 0.4 + 1) / 2;
+                    let normalized;
+                    if (liveAnalyser && freqData) {
+                        const bin = Math.min(freqData.length - 1, Math.floor((i / barCount) * (freqData.length * 0.75)));
+                        normalized = Math.max(0.08, (freqData[bin] / 255) * 1.15);
+                    } else {
+                        const wave1 = Math.sin(phase + i * 0.35);
+                        const wave2 = Math.cos(phase * 1.4 - i * 0.22);
+                        normalized = (wave1 * 0.6 + wave2 * 0.4 + 1) / 2;
+                    }
+
                     const minH = h * 0.14;
-                    const barH = Math.max(minH, normalized * h * 0.88);
+                    const barH = Math.min(h * 0.94, Math.max(minH, normalized * h * 0.88));
                     const x = i * (barWidth + gap);
                     const y = (h - barH) / 2;
                     const radius = Math.min(barWidth / 2, barH / 2);
@@ -566,13 +633,50 @@
                 cancelAnimationFrame(waveAnimId);
                 waveAnimId = null;
             }
+            if (audioCtx) {
+                try { audioCtx.close(); } catch (e) {}
+                audioCtx = null;
+                analyserNode = null;
+            }
             const wrapper = document.getElementById(`waveform-wrapper-${mode}`);
             if (wrapper) wrapper.classList.add('hidden');
         }
 
         // ==========================================
-        // DURCHGEHENDE SPRACHERKENNUNG OHNE PAUSEN-TÖNE
+        // AUFNAHME-ENGINE (LAUTLOS-MODUS ODER BEREINIGTE SPRACHERKENNUNG)
         // ==========================================
+        function getGeminiKey() {
+            return (localStorage.getItem(STORAGE_GEMINI_KEY) || '').trim();
+        }
+
+        function updateEngineSubtitle() {
+            const sub = document.getElementById('engine-subtitle');
+            if (!sub) return;
+            sub.textContent = getGeminiKey()
+                ? 'Lautlos-Modus aktiv • Google Drive Sync'
+                : 'Sprachnotizen • Google Drive Sync';
+        }
+
+        function normalizeForCompare(str) {
+            return (str || '')
+                .toLowerCase()
+                .replace(/[.,!?;:„“"'\-]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function joinClean(a, b) {
+            const left = (a || '').trim();
+            const right = (b || '').trim();
+            if (!left) return right;
+            if (!right) return left;
+            const normL = normalizeForCompare(left);
+            const normR = normalizeForCompare(right);
+            if (normR.startsWith(normL)) return right;
+            if (normL.endsWith(normR)) return left;
+            return `${left} ${right}`;
+        }
+
         function createSpeechRecognition() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRecognition) {
@@ -580,34 +684,31 @@
                 return null;
             }
 
+            // Auf Android-Geräten MUSS continuous = false sein, sonst verdoppelt/verdreifacht Chrome jeden Teilsatz!
+            const isMobileSpeech = /Android|webOS|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                                   (navigator.maxTouchPoints > 1 && /Linux/i.test(navigator.platform));
+
             const rec = new SpeechRecognition();
             rec.lang = 'de-DE';
-            // WICHTIG: continuous = true verhindert das ständige Aus-/Einschalten (und Piepen) bei Sprechpausen!
-            rec.continuous = true;
+            rec.continuous = !isMobileSpeech;
             rec.interimResults = true;
             rec.maxAlternatives = 1;
 
             rec.onresult = (event) => {
-                // Baut den gesprochenen Text stabil auf (inkl. Schutz gegen doppelte Sätze unter Android Chrome)
-                let assembled = '';
+                if (!isRecording) return;
+
+                // Auf Mobilgeräten nur aktuelles Einzelsegment lesen, auf Desktop kumulative Duplikate strikt filtern
+                let dedupedSession = '';
                 for (let i = 0; i < event.results.length; i++) {
                     const chunk = event.results[i][0].transcript.trim();
                     if (!chunk) continue;
-
-                    if (!assembled) {
-                        assembled = chunk;
-                    } else if (chunk.toLowerCase().startsWith(assembled.toLowerCase() + ' ') ||
-                               chunk.toLowerCase() === assembled.toLowerCase() && !event.results[i - 1].isFinal) {
-                        assembled = chunk;
-                    } else {
-                        assembled += ' ' + chunk;
-                    }
+                    dedupedSession = joinClean(dedupedSession, chunk);
                 }
 
-                currentSessionText = assembled;
+                currentUtterance = dedupedSession;
                 const box = document.getElementById(`transcript-box-${recordingMode}`);
                 if (box) {
-                    box.value = (baseBuffer + (baseBuffer && currentSessionText ? ' ' : '') + currentSessionText).trim();
+                    box.value = joinClean(committedText, currentUtterance);
                     box.scrollTop = box.scrollHeight;
                 }
             };
@@ -621,20 +722,184 @@
             };
 
             rec.onend = () => {
-                // Nur falls das Betriebssystem nach sehr langer Stille doch trennt, Text sichern & sanft weiterführen
-                if (isRecording) {
-                    if (currentSessionText) {
-                        baseBuffer = (baseBuffer + (baseBuffer ? ' ' : '') + currentSessionText).trim();
-                        currentSessionText = '';
-                    }
-                    try { rec.start(); } catch (e) {}
+                if (!isRecording) return;
+
+                // Fertigen Satz genau EINMAL in committedText übernehmen und currentUtterance leeren
+                if (currentUtterance) {
+                    committedText = joinClean(committedText, currentUtterance);
+                    currentUtterance = '';
+                    const box = document.getElementById(`transcript-box-${recordingMode}`);
+                    if (box) box.value = committedText;
                 }
+
+                clearTimeout(restartTimer);
+                restartTimer = setTimeout(() => {
+                    if (isRecording && recognition) {
+                        try { recognition.start(); } catch (e) {}
+                    }
+                }, 180);
             };
 
             return rec;
         }
 
+        async function startSilentMediaRecording(mode) {
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+            } catch (err) {
+                showToast('Mikrofon-Zugriff verweigert.', 'error');
+                return;
+            }
+
+            audioChunks = [];
+            let mimeType = '';
+            if (window.MediaRecorder) {
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
+                else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
+                else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
+            }
+
+            mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) audioChunks.push(e.data);
+            };
+
+            // Echte sprachreaktive Live-Wellenform koppeln
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+                const source = audioCtx.createMediaStreamSource(mediaStream);
+                analyserNode = audioCtx.createAnalyser();
+                analyserNode.fftSize = 64;
+                source.connect(analyserNode);
+            } catch (e) {
+                analyserNode = null;
+            }
+
+            const box = document.getElementById(`transcript-box-${mode}`);
+            if (box) {
+                box.value = '';
+                box.placeholder = 'Lautlose Aufnahme läuft – sprich frei (auch mit Denkpausen). Beim Stoppen wird transkribiert...';
+            }
+
+            isRecording = true;
+            updateRecordButtonUI(mode, true);
+            startWaveform(mode, analyserNode);
+            mediaRecorder.start();
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const res = String(reader.result || '');
+                    resolve(res.includes(',') ? res.split(',')[1] : res);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function stopSilentMediaRecording(autoSave, activeMode) {
+            const box = document.getElementById(`transcript-box-${activeMode}`);
+            const defaultPlaceholder = activeMode === 'Arbeit'
+                ? 'Tippe unten auf Start und sprich deinen geschäftlichen Gedanken frei ein...'
+                : 'Tippe unten auf Start und sprich deinen privaten Gedanken frei ein...';
+
+            const recorder = mediaRecorder;
+            mediaRecorder = null;
+
+            const audioBlob = await new Promise((resolve) => {
+                if (!recorder || recorder.state === 'inactive') {
+                    resolve(null);
+                    return;
+                }
+                recorder.onstop = () => {
+                    const rawType = (recorder.mimeType || 'audio/webm').split(';')[0];
+                    resolve(new Blob(audioChunks, { type: rawType }));
+                };
+                recorder.stop();
+            });
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(t => t.stop());
+                mediaStream = null;
+            }
+
+            if (!autoSave || !audioBlob || audioBlob.size < 400) {
+                if (box) {
+                    box.value = '';
+                    box.placeholder = defaultPlaceholder;
+                }
+                return;
+            }
+
+            isTranscribing = true;
+            const status = document.getElementById(`status-text-${activeMode}`);
+            if (status) {
+                status.textContent = 'Transkribiere...';
+                status.className = 'text-xs font-bold uppercase tracking-wider text-amber-300';
+            }
+            if (box) box.value = 'Wandle Aufnahme lautlos in Text um...';
+
+            try {
+                const base64Audio = await blobToBase64(audioBlob);
+                const cleanMime = (audioBlob.type || 'audio/webm').split(';')[0];
+                const geminiKey = getGeminiKey();
+
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { text: 'Transkribiere diese deutsche Sprachaufnahme wortgetreu in gut lesbaren Text mit passender Groß-/Kleinschreibung und Satzzeichen. Gib ausschließlich den gesprochenen Text zurück, ohne Einleitung oder Anmerkungen. Wenn keine Sprache zu hören ist, gib nichts zurück.' },
+                                { inline_data: { mime_type: cleanMime, data: base64Audio } }
+                            ]
+                        }]
+                    })
+                });
+
+                const data = await resp.json();
+                if (data.error) {
+                    throw new Error(data.error.message || 'Gemini-Fehler');
+                }
+
+                const transcript = (data?.candidates?.[0]?.content?.parts || [])
+                    .map(p => p.text || '')
+                    .join('')
+                    .trim();
+
+                if (box) {
+                    box.value = '';
+                    box.placeholder = defaultPlaceholder;
+                }
+
+                if (transcript) {
+                    await saveNote(transcript, activeMode);
+                } else {
+                    showToast('Keine Sprache erkannt.', 'info');
+                }
+            } catch (err) {
+                if (box) {
+                    box.value = '';
+                    box.placeholder = defaultPlaceholder;
+                }
+                showToast('Transkription fehlgeschlagen – bitte Gemini-Key prüfen.', 'error');
+            } finally {
+                isTranscribing = false;
+                updateRecordButtonUI(activeMode, false);
+            }
+        }
+
         function toggleRecording(mode) {
+            if (isTranscribing) return;
             if (isRecording) {
                 stopRecording(true);
             } else {
@@ -648,17 +913,23 @@
                 setMode(mode);
             }
 
+            // Falls Gemini-Key hinterlegt ist: 100 % lautlose MediaRecorder-Aufnahme ohne Android-Systemtöne nutzen
+            if (getGeminiKey() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                startSilentMediaRecording(recordingMode);
+                return;
+            }
+
             recognition = createSpeechRecognition();
             if (!recognition) return;
 
-            baseBuffer = '';
-            currentSessionText = '';
+            committedText = '';
+            currentUtterance = '';
             const box = document.getElementById(`transcript-box-${recordingMode}`);
             if (box) box.value = '';
 
             isRecording = true;
             updateRecordButtonUI(recordingMode, true);
-            startWaveform(recordingMode);
+            startWaveform(recordingMode, null);
 
             try {
                 recognition.start();
@@ -668,24 +939,34 @@
         function stopRecording(autoSave) {
             const activeMode = recordingMode;
             isRecording = false;
+            clearTimeout(restartTimer);
             stopWaveform(activeMode);
+            updateRecordButtonUI(activeMode, false);
+
+            // Fall 1: Lautlos-Modus (MediaRecorder) beenden & transkribieren
+            if (mediaRecorder || mediaStream) {
+                stopSilentMediaRecording(autoSave, activeMode);
+                return;
+            }
+
+            // Fall 2: Browser-Spracherkennung sofort entkoppeln (verhindert verspätetes Doppelspeichern!)
+            const finalText = joinClean(committedText, currentUtterance);
+            committedText = '';
+            currentUtterance = '';
 
             if (recognition) {
+                recognition.onresult = null;
+                recognition.onend = null;
+                recognition.onerror = null;
                 try { recognition.stop(); } catch (e) {}
                 recognition = null;
             }
-            updateRecordButtonUI(activeMode, false);
 
             const box = document.getElementById(`transcript-box-${activeMode}`);
-            const finalText = box ? box.value.trim() : '';
-
-            baseBuffer = '';
-            currentSessionText = '';
+            if (box) box.value = '';
 
             if (autoSave && finalText.length > 0) {
                 saveNote(finalText, activeMode);
-            } else if (box) {
-                box.value = '';
             }
         }
 
@@ -959,7 +1240,47 @@
         function openSettingsModal() {
             document.getElementById('input-drive-url').value = localStorage.getItem(STORAGE_URL_KEY) || '';
             document.getElementById('input-drive-token').value = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+            document.getElementById('input-gemini-key').value = localStorage.getItem(STORAGE_GEMINI_KEY) || '';
             document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveDriveSettings() {
+            const url = document.getElementById('input-drive-url').value.trim();
+            const token = document.getElementById('input-drive-token').value.trim();
+            const geminiKey = document.getElementById('input-gemini-key').value.trim();
+
+            if (geminiKey) {
+                localStorage.setItem(STORAGE_GEMINI_KEY, geminiKey);
+            } else {
+                localStorage.removeItem(STORAGE_GEMINI_KEY);
+            }
+            updateEngineSubtitle();
+
+            if (url && token) {
+                localStorage.setItem(STORAGE_URL_KEY, url);
+                localStorage.setItem(STORAGE_TOKEN_KEY, token);
+                closeSettingsModal();
+                syncWithDrive(true);
+            } else if (!url && !token) {
+                closeSettingsModal();
+                showToast(geminiKey ? 'Lautlos-Modus aktiviert!' : 'Einstellungen gespeichert.', 'success');
+            } else {
+                showToast('Für Google Drive bitte URL und Token gemeinsam ausfüllen.', 'error');
+            }
+        }
+
+        function clearDriveSettings() {
+            localStorage.removeItem(STORAGE_URL_KEY);
+            localStorage.removeItem(STORAGE_TOKEN_KEY);
+            localStorage.removeItem(STORAGE_GEMINI_KEY);
+            updateEngineSubtitle();
+            updateSyncBadge('local');
+            closeSettingsModal();
+            showToast('Verbindungen getrennt.', 'info');
         }
 
         function closeSettingsModal() {
@@ -1025,6 +1346,7 @@
         window.addEventListener('load', () => {
             loadLocalNotes();
             setMode('Privat');
+            updateEngineSubtitle();
             initInteractivePageSlide();
             syncWithDrive(false);
         });
