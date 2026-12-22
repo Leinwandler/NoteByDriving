@@ -1,1 +1,1287 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" id="meta-theme-color" content="#090d16">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DriveNote">
+    <title>DriveNote – Sprachnotizen</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Farb-Variablen für flüssigen Wechsel zwischen Privat (Lila) und Geschäftlich (Smaragdgrün) */
+        :root {
+            --bg-main: #090d16;
+            --bg-card: #111827;
+            --bg-input: #070b14;
+            --border-card: #1e293b;
+            --accent-from: #6366f1;
+            --accent-to: #9333ea;
+            --accent-solid: #6366f1;
+            --accent-soft: rgba(99, 102, 241, 0.14);
+            --accent-border: rgba(99, 102, 241, 0.45);
+            --accent-text: #a5b4fc;
+            --accent-glow: rgba(124, 58, 237, 0.45);
+        }
 
+        body.mode-business {
+            --bg-main: #061210;
+            --bg-card: #0c1d1a;
+            --bg-input: #050f0d;
+            --border-card: #17342e;
+            --accent-from: #059669;
+            --accent-to: #0d9488;
+            --accent-solid: #10b981;
+            --accent-soft: rgba(16, 185, 129, 0.14);
+            --accent-border: rgba(16, 185, 129, 0.45);
+            --accent-text: #6ee7b7;
+            --accent-glow: rgba(16, 185, 129, 0.42);
+        }
+
+        html, body {
+            overflow-x: hidden;
+            width: 100%;
+            max-width: 100vw;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+            transition: background-color 0.35s ease, color 0.35s ease;
+        }
+
+        .theme-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-card);
+            transition: background-color 0.35s ease, border-color 0.35s ease;
+        }
+
+        .theme-input {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-card);
+            transition: background-color 0.35s ease, border-color 0.2s ease;
+        }
+        .theme-input:focus {
+            border-color: var(--accent-solid);
+        }
+
+        .theme-gradient {
+            background: linear-gradient(135deg, var(--accent-from) 0%, var(--accent-to) 100%);
+            box-shadow: 0 12px 30px var(--accent-glow);
+            transition: all 0.25s ease;
+        }
+
+        .theme-btn-primary {
+            background: linear-gradient(135deg, var(--accent-from) 0%, var(--accent-to) 100%);
+            box-shadow: 0 8px 20px var(--accent-glow);
+            transition: all 0.2s ease;
+        }
+
+        .theme-accent-text {
+            color: var(--accent-text);
+            transition: color 0.35s ease;
+        }
+
+        .theme-pill {
+            background-color: var(--accent-soft);
+            border: 1px solid var(--accent-border);
+            color: var(--accent-text);
+            transition: all 0.35s ease;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.22); opacity: 0.18; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        .recording-pulse {
+            animation: pulse-ring 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        /* Echtes horizontales Seiten-Karussell für Privat <-> Geschäftlich */
+        .slider-viewport {
+            overflow-x: hidden;
+            width: 100%;
+            touch-action: pan-y;
+            user-select: none;
+        }
+        .slider-viewport textarea {
+            user-select: text;
+        }
+        .slider-track {
+            display: flex;
+            width: 200%;
+            will-change: transform;
+        }
+        .slider-track.smooth-slide {
+            transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Feste Farbidentität je Seite (damit beim Schieben beide Farben gleichzeitig sichtbar sind) */
+        .card-privat {
+            background-color: #111827;
+            border: 1px solid #1e293b;
+        }
+        .input-privat {
+            background-color: #070b14;
+            border: 1px solid #1e293b;
+        }
+        .input-privat:focus {
+            border-color: #6366f1;
+        }
+        .btn-grad-privat {
+            background: linear-gradient(135deg, #6366f1 0%, #9333ea 100%);
+            box-shadow: 0 12px 30px rgba(124, 58, 237, 0.45);
+        }
+
+        .card-arbeit {
+            background-color: #0c1d1a;
+            border: 1px solid #17342e;
+        }
+        .input-arbeit {
+            background-color: #050f0d;
+            border: 1px solid #17342e;
+        }
+        .input-arbeit:focus {
+            border-color: #10b981;
+        }
+        .btn-grad-arbeit {
+            background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+            box-shadow: 0 12px 30px rgba(16, 185, 129, 0.42);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast-Benachrichtigung -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-4 transition-all duration-300">
+        <div class="theme-card rounded-2xl px-4 py-2.5 shadow-2xl flex items-center gap-2.5">
+            <i id="toast-icon" class="fa-solid fa-circle-info theme-accent-text text-lg"></i>
+            <span id="toast-msg" class="text-xs sm:text-sm font-semibold text-white">Hinweis</span>
+        </div>
+    </div>
+
+    <!-- Kopfbereich mit Logo, Status & Drive-Einstellungen -->
+    <header class="w-full max-w-full border-b border-white/10 bg-black/30 backdrop-blur-md sticky top-0 z-30" style="padding-top: env(safe-area-inset-top, 0px);">
+        <div class="max-w-2xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-2xl theme-gradient flex items-center justify-center text-white shadow-lg shrink-0">
+                    <i class="fa-solid fa-microphone-lines text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">DriveNote</h1>
+                        <span id="sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal
+                        </span>
+                        <span id="silent-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 items-center gap-1 whitespace-nowrap">
+                            <i class="fa-solid fa-volume-xmark text-[9px]"></i> Lautlos
+                        </span>
+                    </div>
+                    <p id="engine-subtitle" class="text-[11px] text-slate-400 truncate">Sprachnotizen • Google Drive Sync</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="syncWithDrive(true)" class="w-9 h-9 rounded-xl theme-card flex items-center justify-center text-slate-200 hover:text-white transition-colors" title="Mit Google Drive synchronisieren">
+                    <i id="sync-icon" class="fa-solid fa-arrows-rotate text-xs"></i>
+                </button>
+                <button type="button" onclick="openSettingsModal()" class="h-9 px-3.5 rounded-xl theme-pill flex items-center gap-1.5 text-xs font-bold shadow-sm active:scale-95 transition-all">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Drive &amp; Ton</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hauptbereich mit echtem Seiten-Slider (Privat <-> Geschäftlich) -->
+    <main class="flex-1 w-full max-w-full min-w-0 overflow-x-hidden flex flex-col pt-4">
+
+        <!-- Modus-Umschalter oben -->
+        <div class="max-w-2xl w-full mx-auto px-4 mb-4 flex items-center justify-center gap-2">
+            <button id="pill-privat" onclick="setMode('Privat')" class="px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border">
+                <i class="fa-solid fa-house"></i> Privat
+            </button>
+            <span class="text-[11px] text-slate-500 flex items-center gap-1 px-1" title="Seite nach links oder rechts schieben">
+                <i class="fa-solid fa-arrows-left-right"></i>
+            </span>
+            <button id="pill-business" onclick="setMode('Arbeit')" class="px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border">
+                <i class="fa-solid fa-briefcase"></i> Geschäftlich
+            </button>
+        </div>
+
+        <!-- Verschiebbarer Viewport -->
+        <div id="slider-viewport" class="slider-viewport flex-1">
+            <div id="slider-track" class="slider-track smooth-slide">
+
+                <!-- ========================================== -->
+                <!-- SEITE 1: PRIVAT (LILA / INDIGO)            -->
+                <!-- ========================================== -->
+                <div class="w-1/2 shrink-0 px-4 pb-10">
+                    <div class="max-w-2xl mx-auto flex flex-col gap-5">
+                        <!-- Aufnahme-Karte Privat -->
+                        <section class="card-privat rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col">
+                            <div class="flex items-center justify-between mb-3 min-h-[24px]">
+                                <div class="flex items-center gap-2.5">
+                                    <span id="status-dot-Privat" class="w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors"></span>
+                                    <span id="status-text-Privat" class="text-xs font-bold uppercase tracking-wider text-slate-400">Bereit zum Einsprechen</span>
+                                </div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                                    <i class="fa-solid fa-house mr-1"></i>Privat
+                                </span>
+                            </div>
+
+                            <textarea id="transcript-box-Privat" rows="4" readonly placeholder="Tippe unten auf Start und sprich deinen privaten Gedanken frei ein..." class="w-full input-privat rounded-2xl p-4 text-lg sm:text-xl font-medium text-white placeholder-slate-500 resize-none focus:outline-none leading-relaxed"></textarea>
+
+                            <!-- Wellenform (nur während Aufnahme sichtbar) -->
+                            <div id="waveform-wrapper-Privat" class="hidden mt-4 rounded-2xl input-privat px-3 py-2 flex items-center justify-center">
+                                <canvas id="waveform-canvas-Privat" class="w-full h-12 block"></canvas>
+                            </div>
+
+                            <!-- Großer Start/Stop-Button -->
+                            <div class="mt-7 mb-1 flex flex-col items-center justify-center">
+                                <div class="relative flex items-center justify-center">
+                                    <div id="pulse-ring-Privat" class="hidden absolute w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-rose-500/30 recording-pulse pointer-events-none"></div>
+                                    <button id="btn-record-Privat" onclick="toggleRecording('Privat')" aria-label="Aufnahme Privat starten oder stoppen" class="relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full btn-grad-privat text-white flex flex-col items-center justify-center active:scale-95 border-4 border-[#111827] transition-all">
+                                        <i id="record-icon-Privat" class="fa-solid fa-microphone text-3xl sm:text-4xl mb-1"></i>
+                                        <span id="record-label-Privat" class="text-[11px] font-extrabold uppercase tracking-wider">Start</span>
+                                    </button>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-4 text-center">
+                                    Tippen zum Starten • Bei Stopp wird automatisch gespeichert
+                                </p>
+                            </div>
+                        </section>
+
+                        <!-- Liste Privat -->
+                        <section>
+                            <div class="flex items-center justify-between mb-3 px-1">
+                                <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+                                    <i class="fa-solid fa-inbox text-indigo-400"></i> Gespeicherte Gedanken
+                                    <span id="note-count-Privat" class="bg-indigo-500/20 text-indigo-200 text-xs px-2 py-0.5 rounded-full">0</span>
+                                </h2>
+                                <button onclick="copyAllNotes('Privat')" class="text-xs font-semibold text-slate-300 hover:text-white py-1.5 px-3 rounded-xl card-privat transition-colors">
+                                    <i class="fa-solid fa-copy mr-1"></i>Alle kopieren
+                                </button>
+                            </div>
+
+                            <div id="empty-state-Privat" class="card-privat rounded-3xl p-8 text-center">
+                                <i class="fa-solid fa-microphone-slash text-slate-500 text-2xl mb-2"></i>
+                                <p class="text-sm text-slate-400">Noch keine privaten Sprachnotizen. Sprich oben deinen ersten Gedanken ein!</p>
+                            </div>
+
+                            <div id="notes-list-Privat" class="space-y-3"></div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- SEITE 2: GESCHÄFTLICH (SMARAGDGRÜN)        -->
+                <!-- ========================================== -->
+                <div class="w-1/2 shrink-0 px-4 pb-10">
+                    <div class="max-w-2xl mx-auto flex flex-col gap-5">
+                        <!-- Aufnahme-Karte Geschäftlich -->
+                        <section class="card-arbeit rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col">
+                            <div class="flex items-center justify-between mb-3 min-h-[24px]">
+                                <div class="flex items-center gap-2.5">
+                                    <span id="status-dot-Arbeit" class="w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors"></span>
+                                    <span id="status-text-Arbeit" class="text-xs font-bold uppercase tracking-wider text-slate-400">Bereit zum Einsprechen</span>
+                                </div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                                    <i class="fa-solid fa-briefcase mr-1"></i>Geschäftlich
+                                </span>
+                            </div>
+
+                            <textarea id="transcript-box-Arbeit" rows="4" readonly placeholder="Tippe unten auf Start und sprich deinen geschäftlichen Gedanken frei ein..." class="w-full input-arbeit rounded-2xl p-4 text-lg sm:text-xl font-medium text-white placeholder-slate-500 resize-none focus:outline-none leading-relaxed"></textarea>
+
+                            <!-- Wellenform (nur während Aufnahme sichtbar) -->
+                            <div id="waveform-wrapper-Arbeit" class="hidden mt-4 rounded-2xl input-arbeit px-3 py-2 flex items-center justify-center">
+                                <canvas id="waveform-canvas-Arbeit" class="w-full h-12 block"></canvas>
+                            </div>
+
+                            <!-- Großer Start/Stop-Button -->
+                            <div class="mt-7 mb-1 flex flex-col items-center justify-center">
+                                <div class="relative flex items-center justify-center">
+                                    <div id="pulse-ring-Arbeit" class="hidden absolute w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-rose-500/30 recording-pulse pointer-events-none"></div>
+                                    <button id="btn-record-Arbeit" onclick="toggleRecording('Arbeit')" aria-label="Aufnahme Geschäftlich starten oder stoppen" class="relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full btn-grad-arbeit text-white flex flex-col items-center justify-center active:scale-95 border-4 border-[#0c1d1a] transition-all">
+                                        <i id="record-icon-Arbeit" class="fa-solid fa-microphone text-3xl sm:text-4xl mb-1"></i>
+                                        <span id="record-label-Arbeit" class="text-[11px] font-extrabold uppercase tracking-wider">Start</span>
+                                    </button>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-4 text-center">
+                                    Tippen zum Starten • Bei Stopp wird automatisch gespeichert
+                                </p>
+                            </div>
+                        </section>
+
+                        <!-- Liste Geschäftlich -->
+                        <section>
+                            <div class="flex items-center justify-between mb-3 px-1">
+                                <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+                                    <i class="fa-solid fa-inbox text-emerald-400"></i> Gespeicherte Gedanken
+                                    <span id="note-count-Arbeit" class="bg-emerald-500/20 text-emerald-200 text-xs px-2 py-0.5 rounded-full">0</span>
+                                </h2>
+                                <button onclick="copyAllNotes('Arbeit')" class="text-xs font-semibold text-slate-300 hover:text-white py-1.5 px-3 rounded-xl card-arbeit transition-colors">
+                                    <i class="fa-solid fa-copy mr-1"></i>Alle kopieren
+                                </button>
+                            </div>
+
+                            <div id="empty-state-Arbeit" class="card-arbeit rounded-3xl p-8 text-center">
+                                <i class="fa-solid fa-microphone-slash text-slate-500 text-2xl mb-2"></i>
+                                <p class="text-sm text-slate-400">Noch keine geschäftlichen Sprachnotizen. Sprich oben deinen ersten Gedanken ein!</p>
+                            </div>
+
+                            <div id="notes-list-Arbeit" class="space-y-3"></div>
+                        </section>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal: Google Drive Verbindung einrichten -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="theme-card rounded-3xl max-w-md w-full p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-brands fa-google-drive theme-accent-text"></i> Drive &amp; Lautlos-Modus
+                </h3>
+                <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-white p-1.5">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                Trage hier einmalig deine bestehende Apps-Script-URL und dein geheimes Token ein. Die Daten werden nur lokal in deinem Browser gespeichert.
+            </p>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Apps Script Web-App-URL</label>
+                    <input id="input-drive-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" class="w-full theme-input rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Geheimes Token</label>
+                    <input id="input-drive-token" type="password" autocomplete="new-password" spellcheck="false" placeholder="DEIN_GEHEIMES_TOKEN" class="w-full theme-input rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none">
+                </div>
+
+                <div class="pt-3 mt-2 border-t border-white/10">
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="input-gemini-key" class="block text-xs font-semibold text-emerald-300">
+                            <i class="fa-solid fa-volume-xmark mr-1"></i>Lautlos-Modus (Gemini API-Key)
+                        </label>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-[11px] underline text-indigo-300 hover:text-white">Gratis Key holen</a>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex-1">
+                            <input id="input-gemini-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" placeholder="AIzaSy..." class="w-full theme-input rounded-xl pl-3.5 pr-9 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none">
+                            <button type="button" onclick="toggleGeminiKeyVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1" title="Ein-/Ausblenden">
+                                <i id="gemini-eye-icon" class="fa-solid fa-eye-slash text-xs"></i>
+                            </button>
+                        </div>
+                        <button type="button" id="btn-save-key" onclick="saveAndTestGeminiKey()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white whitespace-nowrap active:scale-95 transition-all">
+                            Key übernehmen
+                        </button>
+                    </div>
+                    <div id="gemini-key-status" class="mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-white/5 text-slate-400 border border-white/10">
+                        Kein API-Key gespeichert (Standard-Spracherkennung aktiv)
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                        Wird lokal auf diesem Gerät gespeichert. Mit aktivem Key bleibt das Mikrofon durchgehend lautlos offen – ohne Android-Klackern bei Sprechpausen.
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-between gap-2">
+                <button type="button" onclick="clearDriveSettings()" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-300 hover:text-white hover:bg-rose-500/10 border border-rose-500/25 transition-colors">
+                    Trennen
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white border border-white/10 transition-colors">
+                        Abbrechen
+                    </button>
+                    <button type="button" onclick="saveDriveSettings()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white theme-btn-primary active:scale-95 transition-all">
+                        Speichern
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ZUSTAND & KONFIGURATION
+        // ==========================================
+        const STORAGE_NOTES_KEY = 'drivenote_html_notes_v1';
+        const STORAGE_URL_KEY = 'drivenote_apps_script_url';
+        const STORAGE_TOKEN_KEY = 'drivenote_apps_script_token';
+        const STORAGE_GEMINI_KEY = 'drivenote_gemini_api_key';
+
+        let currentMode = 'Privat'; // 'Privat' oder 'Arbeit'
+        let recordingMode = 'Privat';
+        let notes = [];
+        let isRecording = false;
+        let isTranscribing = false;
+
+        // Standard-Spracherkennung (bereinigt gegen Doppel-/Dreifach-Aufnahme)
+        let recognition = null;
+        let committedText = '';
+        let currentUtterance = '';
+        let restartTimer = null;
+
+        // Lautlos-Modus (MediaRecorder + echte Live-Wellenform über Gemini)
+        let mediaRecorder = null;
+        let mediaStream = null;
+        let audioChunks = [];
+        let audioCtx = null;
+        let analyserNode = null;
+        let waveAnimId = null;
+
+        // ==========================================
+        // MODUS-WECHSEL & ECHTES SEITEN-SCHIEBEN
+        // ==========================================
+        function updateSliderPosition(animate = true) {
+            const track = document.getElementById('slider-track');
+            if (!track) return;
+            track.classList.toggle('smooth-slide', animate);
+            const percent = currentMode === 'Arbeit' ? -50 : 0;
+            track.style.transform = `translate3d(${percent}%, 0, 0)`;
+        }
+
+        function setMode(mode) {
+            if (isRecording && mode !== recordingMode) {
+                showToast('Bitte erst die laufende Aufnahme stoppen.', 'info');
+                updateSliderPosition(true);
+                return;
+            }
+
+            currentMode = mode === 'Arbeit' ? 'Arbeit' : 'Privat';
+            const isBusiness = currentMode === 'Arbeit';
+
+            document.body.classList.toggle('mode-business', isBusiness);
+            const metaColor = document.getElementById('meta-theme-color');
+            if (metaColor) metaColor.setAttribute('content', isBusiness ? '#061210' : '#090d16');
+
+            const pillPrivat = document.getElementById('pill-privat');
+            const pillBusiness = document.getElementById('pill-business');
+
+            if (isBusiness) {
+                pillBusiness.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-emerald-500/20 text-emerald-300 border-emerald-400/60 shadow-lg shadow-emerald-900/40';
+                pillPrivat.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-transparent text-slate-400 border-transparent hover:text-white';
+            } else {
+                pillPrivat.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-indigo-500/20 text-indigo-300 border-indigo-400/60 shadow-lg shadow-indigo-900/40';
+                pillBusiness.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-transparent text-slate-400 border-transparent hover:text-white';
+            }
+
+            updateSliderPosition(true);
+        }
+
+        // Interaktives Mitziehen der Seite per Finger (Touch) & Maus
+        function initInteractivePageSlide() {
+            const viewport = document.getElementById('slider-viewport');
+            const track = document.getElementById('slider-track');
+            if (!viewport || !track) return;
+
+            let startX = 0;
+            let startY = 0;
+            let currentDx = 0;
+            let dragging = false;
+            let axisLocked = null; // 'x' oder 'y'
+
+            function onStart(clientX, clientY, target) {
+                if (isRecording) return;
+                if (target.closest('button')) return;
+                startX = clientX;
+                startY = clientY;
+                currentDx = 0;
+                dragging = true;
+                axisLocked = null;
+            }
+
+            function onMove(clientX, clientY, event) {
+                if (!dragging) return;
+                const dx = clientX - startX;
+                const dy = clientY - startY;
+
+                if (!axisLocked) {
+                    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                    axisLocked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+                    if (axisLocked === 'x') {
+                        track.classList.remove('smooth-slide');
+                    }
+                }
+
+                if (axisLocked === 'x') {
+                    if (event && event.cancelable) event.preventDefault();
+                    currentDx = dx;
+                    const width = viewport.clientWidth || window.innerWidth;
+                    const basePx = currentMode === 'Arbeit' ? -width : 0;
+
+                    // Sanfter Gummiband-Widerstand an den Außenrändern
+                    let effectiveDx = dx;
+                    if ((currentMode === 'Privat' && dx > 0) || (currentMode === 'Arbeit' && dx < 0)) {
+                        effectiveDx = dx * 0.28;
+                    }
+
+                    track.style.transform = `translate3d(${basePx + effectiveDx}px, 0, 0)`;
+                }
+            }
+
+            function onEnd() {
+                if (!dragging) return;
+                dragging = false;
+
+                if (axisLocked === 'x') {
+                    const width = viewport.clientWidth || window.innerWidth;
+                    const threshold = Math.min(75, width * 0.18);
+
+                    if (currentMode === 'Privat' && currentDx < -threshold) {
+                        setMode('Arbeit');
+                    } else if (currentMode === 'Arbeit' && currentDx > threshold) {
+                        setMode('Privat');
+                    } else {
+                        updateSliderPosition(true);
+                    }
+                }
+                axisLocked = null;
+            }
+
+            // Touch Events (Android / iOS)
+            viewport.addEventListener('touchstart', (e) => {
+                onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+            }, { passive: true });
+
+            viewport.addEventListener('touchmove', (e) => {
+                onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+            }, { passive: false });
+
+            viewport.addEventListener('touchend', onEnd, { passive: true });
+            viewport.addEventListener('touchcancel', onEnd, { passive: true });
+
+            // Maus-Unterstützung für PC
+            viewport.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'TEXTAREA') return;
+                onStart(e.clientX, e.clientY, e.target);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (dragging) onMove(e.clientX, e.clientY, e);
+            });
+            window.addEventListener('mouseup', onEnd);
+        }
+
+        // ==========================================
+        // ANIMIERTE WELLENFORM (NUR BEI AUFNAHME)
+        // ==========================================
+        function resizeWaveformCanvas(mode) {
+            const canvas = document.getElementById(`waveform-canvas-${mode}`);
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            if (rect.width > 0 && rect.height > 0) {
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+            }
+        }
+
+        function startWaveform(mode, liveAnalyser = null) {
+            const wrapper = document.getElementById(`waveform-wrapper-${mode}`);
+            wrapper.classList.remove('hidden');
+            resizeWaveformCanvas(mode);
+
+            const canvas = document.getElementById(`waveform-canvas-${mode}`);
+            const ctx = canvas.getContext('2d');
+            let phase = 0;
+            const isBusiness = mode === 'Arbeit';
+            const freqData = liveAnalyser ? new Uint8Array(liveAnalyser.frequencyBinCount) : null;
+
+            function draw() {
+                if (!isRecording) return;
+                waveAnimId = requestAnimationFrame(draw);
+                phase += 0.14;
+
+                if (liveAnalyser && freqData) {
+                    liveAnalyser.getByteFrequencyData(freqData);
+                }
+
+                const w = canvas.width;
+                const h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+
+                const barCount = 32;
+                const gap = w * 0.012;
+                const barWidth = (w - gap * (barCount - 1)) / barCount;
+
+                const grad = ctx.createLinearGradient(0, 0, w, 0);
+                if (isBusiness) {
+                    grad.addColorStop(0, '#10b981');
+                    grad.addColorStop(0.5, '#34d399');
+                    grad.addColorStop(1, '#14b8a6');
+                } else {
+                    grad.addColorStop(0, '#6366f1');
+                    grad.addColorStop(0.5, '#a855f7');
+                    grad.addColorStop(1, '#818cf8');
+                }
+                ctx.fillStyle = grad;
+
+                for (let i = 0; i < barCount; i++) {
+                    let normalized;
+                    if (liveAnalyser && freqData) {
+                        const bin = Math.min(freqData.length - 1, Math.floor((i / barCount) * (freqData.length * 0.75)));
+                        normalized = Math.max(0.08, (freqData[bin] / 255) * 1.15);
+                    } else {
+                        const wave1 = Math.sin(phase + i * 0.35);
+                        const wave2 = Math.cos(phase * 1.4 - i * 0.22);
+                        normalized = (wave1 * 0.6 + wave2 * 0.4 + 1) / 2;
+                    }
+
+                    const minH = h * 0.14;
+                    const barH = Math.min(h * 0.94, Math.max(minH, normalized * h * 0.88));
+                    const x = i * (barWidth + gap);
+                    const y = (h - barH) / 2;
+                    const radius = Math.min(barWidth / 2, barH / 2);
+
+                    ctx.beginPath();
+                    if (ctx.roundRect) {
+                        ctx.roundRect(x, y, barWidth, barH, radius);
+                    } else {
+                        ctx.rect(x, y, barWidth, barH);
+                    }
+                    ctx.fill();
+                }
+            }
+            draw();
+        }
+
+        function stopWaveform(mode) {
+            if (waveAnimId) {
+                cancelAnimationFrame(waveAnimId);
+                waveAnimId = null;
+            }
+            if (audioCtx) {
+                try { audioCtx.close(); } catch (e) {}
+                audioCtx = null;
+                analyserNode = null;
+            }
+            const wrapper = document.getElementById(`waveform-wrapper-${mode}`);
+            if (wrapper) wrapper.classList.add('hidden');
+        }
+
+        // ==========================================
+        // AUFNAHME-ENGINE (LAUTLOS-MODUS ODER BEREINIGTE SPRACHERKENNUNG)
+        // ==========================================
+        let memoryGeminiKey = '';
+
+        function cleanApiKey(raw) {
+            return String(raw || '').replace(/[\s"'`]/g, '').trim();
+        }
+
+        function setStoredGeminiKey(rawKey) {
+            const cleaned = cleanApiKey(rawKey);
+            memoryGeminiKey = cleaned;
+
+            try {
+                if (cleaned) {
+                    localStorage.setItem(STORAGE_GEMINI_KEY, cleaned);
+                } else {
+                    localStorage.removeItem(STORAGE_GEMINI_KEY);
+                }
+            } catch (e) {}
+
+            // Cookie-Fallback, falls der mobile Browser / WebView localStorage blockiert
+            try {
+                if (cleaned) {
+                    document.cookie = `${STORAGE_GEMINI_KEY}=${encodeURIComponent(cleaned)}; max-age=31536000; path=/; SameSite=Strict`;
+                } else {
+                    document.cookie = `${STORAGE_GEMINI_KEY}=; max-age=0; path=/; SameSite=Strict`;
+                }
+            } catch (e) {}
+
+            updateEngineSubtitle();
+            updateGeminiKeyStatusUI();
+            return cleaned;
+        }
+
+        function getGeminiKey() {
+            if (memoryGeminiKey) return memoryGeminiKey;
+            try {
+                const fromLs = cleanApiKey(localStorage.getItem(STORAGE_GEMINI_KEY));
+                if (fromLs) {
+                    memoryGeminiKey = fromLs;
+                    return fromLs;
+                }
+            } catch (e) {}
+
+            try {
+                const match = document.cookie.match(new RegExp('(?:^|; )' + STORAGE_GEMINI_KEY + '=([^;]*)'));
+                if (match && match[1]) {
+                    const fromCookie = cleanApiKey(decodeURIComponent(match[1]));
+                    if (fromCookie) {
+                        memoryGeminiKey = fromCookie;
+                        return fromCookie;
+                    }
+                }
+            } catch (e) {}
+
+            return '';
+        }
+
+        function maskKeyPreview(key) {
+            if (!key) return '';
+            if (key.length <= 10) return key.slice(0, 3) + '…';
+            return `${key.slice(0, 6)}…${key.slice(-4)}`;
+        }
+
+        function updateGeminiKeyStatusUI(customMsg = null, isError = false) {
+            const box = document.getElementById('gemini-key-status');
+            if (!box) return;
+            const key = getGeminiKey();
+
+            if (customMsg) {
+                box.className = isError
+                    ? 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                    : 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                box.textContent = customMsg;
+                return;
+            }
+
+            if (key) {
+                box.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                box.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>Gespeichert (${escapeHTML(maskKeyPreview(key))}) – Lautlos-Modus aktiv`;
+            } else {
+                box.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-white/5 text-slate-400 border border-white/10';
+                box.textContent = 'Kein API-Key gespeichert (Standard-Spracherkennung aktiv)';
+            }
+        }
+
+        function updateEngineSubtitle() {
+            const hasKey = Boolean(getGeminiKey());
+            const sub = document.getElementById('engine-subtitle');
+            if (sub) {
+                sub.textContent = hasKey
+                    ? 'Lautlos-Modus aktiv • Google Drive Sync'
+                    : 'Sprachnotizen • Google Drive Sync';
+            }
+            const silentBadge = document.getElementById('silent-badge');
+            if (silentBadge) {
+                if (hasKey) {
+                    silentBadge.classList.remove('hidden');
+                    silentBadge.classList.add('flex');
+                } else {
+                    silentBadge.classList.add('hidden');
+                    silentBadge.classList.remove('flex');
+                }
+            }
+        }
+
+        function toggleRecording(mode) {
+            if (isTranscribing) return;
+            if (isRecording) {
+                stopRecording(true);
+            } else {
+                startRecording(mode || currentMode);
+            }
+        }
+
+        function startRecording(mode) {
+            recordingMode = mode;
+            if (currentMode !== mode) {
+                setMode(mode);
+            }
+
+            // Falls Gemini-Key hinterlegt ist: 100 % lautlose MediaRecorder-Aufnahme ohne Android-Systemtöne nutzen
+            if (getGeminiKey() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                startSilentMediaRecording(recordingMode);
+                return;
+            }
+
+            recognition = createSpeechRecognition();
+            if (!recognition) return;
+
+            committedText = '';
+            currentUtterance = '';
+            const box = document.getElementById(`transcript-box-${recordingMode}`);
+            if (box) box.value = '';
+
+            isRecording = true;
+            updateRecordButtonUI(recordingMode, true);
+            startWaveform(recordingMode, null);
+
+            try {
+                recognition.start();
+            } catch (e) {}
+        }
+
+        function stopRecording(autoSave) {
+            const activeMode = recordingMode;
+            isRecording = false;
+            clearTimeout(restartTimer);
+            stopWaveform(activeMode);
+            updateRecordButtonUI(activeMode, false);
+
+            // Fall 1: Lautlos-Modus (MediaRecorder) beenden & transkribieren
+            if (mediaRecorder || mediaStream) {
+                stopSilentMediaRecording(autoSave, activeMode);
+                return;
+            }
+
+            // Fall 2: Browser-Spracherkennung sofort entkoppeln (verhindert verspätetes Doppelspeichern!)
+            const finalText = joinClean(committedText, currentUtterance);
+            committedText = '';
+            currentUtterance = '';
+
+            if (recognition) {
+                recognition.onresult = null;
+                recognition.onend = null;
+                recognition.onerror = null;
+                try { recognition.stop(); } catch (e) {}
+                recognition = null;
+            }
+
+            const box = document.getElementById(`transcript-box-${activeMode}`);
+            if (box) box.value = '';
+
+            if (autoSave && finalText.length > 0) {
+                saveNote(finalText, activeMode);
+            }
+        }
+
+        function updateRecordButtonUI(mode, recording) {
+            const btn = document.getElementById(`btn-record-${mode}`);
+            const icon = document.getElementById(`record-icon-${mode}`);
+            const label = document.getElementById(`record-label-${mode}`);
+            const pulse = document.getElementById(`pulse-ring-${mode}`);
+            const dot = document.getElementById(`status-dot-${mode}`);
+            const status = document.getElementById(`status-text-${mode}`);
+            const borderCol = mode === 'Arbeit' ? 'border-[#0c1d1a]' : 'border-[#111827]';
+            const gradCls = mode === 'Arbeit' ? 'btn-grad-arbeit' : 'btn-grad-privat';
+
+            if (recording) {
+                btn.className = `relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-rose-600 to-orange-500 text-white shadow-2xl shadow-rose-600/50 flex flex-col items-center justify-center scale-105 border-4 ${borderCol} transition-all`;
+                icon.className = 'fa-solid fa-stop text-3xl sm:text-4xl mb-1';
+                label.textContent = 'Stopp';
+                pulse.classList.remove('hidden');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                status.textContent = 'Aufnahme läuft...';
+                status.className = 'text-xs font-bold uppercase tracking-wider text-rose-400';
+            } else {
+                btn.className = `relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full ${gradCls} text-white flex flex-col items-center justify-center active:scale-95 border-4 ${borderCol} transition-all`;
+                icon.className = 'fa-solid fa-microphone text-3xl sm:text-4xl mb-1';
+                label.textContent = 'Start';
+                pulse.classList.add('hidden');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+                status.textContent = 'Bereit zum Einsprechen';
+                status.className = 'text-xs font-bold uppercase tracking-wider text-slate-400';
+            }
+        }
+
+        // ==========================================
+        // GOOGLE DRIVE APPS SCRIPT SYNC
+        // ==========================================
+        function getDriveConfig() {
+            const url = (localStorage.getItem(STORAGE_URL_KEY) || '').trim();
+            const token = (localStorage.getItem(STORAGE_TOKEN_KEY) || '').trim();
+            return url && token ? { url, token } : null;
+        }
+
+        function updateSyncBadge(status) {
+            const badge = document.getElementById('sync-badge');
+            if (status === 'live') {
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Live';
+            } else if (status === 'loading') {
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 flex items-center gap-1 whitespace-nowrap';
+                badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[8px]"></i> Sync...';
+            } else {
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal';
+            }
+        }
+
+        function loadLocalNotes() {
+            try {
+                const raw = localStorage.getItem(STORAGE_NOTES_KEY);
+                notes = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                notes = [];
+            }
+            renderNotes();
+        }
+
+        function saveLocalNotes() {
+            try {
+                localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(notes));
+            } catch (e) {}
+        }
+
+        async function syncWithDrive(showMsg = false) {
+            const cfg = getDriveConfig();
+            if (!cfg) {
+                updateSyncBadge('local');
+                if (showMsg) openSettingsModal();
+                return;
+            }
+
+            const icon = document.getElementById('sync-icon');
+            icon.classList.add('fa-spin');
+            updateSyncBadge('loading');
+
+            try {
+                const sep = cfg.url.includes('?') ? '&' : '?';
+                const resp = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}`);
+                const data = await resp.json();
+                if (data.status === 'ok' && Array.isArray(data.notes)) {
+                    notes = data.notes;
+                    saveLocalNotes();
+                    renderNotes();
+                    updateSyncBadge('live');
+                    if (showMsg) showToast('Mit Google Drive synchronisiert!', 'success');
+                } else {
+                    updateSyncBadge('local');
+                    if (showMsg) showToast(data.message || 'Drive-Antwort ungültig', 'error');
+                }
+            } catch (err) {
+                updateSyncBadge('local');
+                if (showMsg) showToast('Google Drive gerade nicht erreichbar.', 'error');
+            } finally {
+                icon.classList.remove('fa-spin');
+            }
+        }
+
+        // ==========================================
+        // NOTIZEN AUTOMATISCH SPEICHERN, LÖSCHEN & ANZEIGEN
+        // ==========================================
+        async function saveNote(text, categoryMode) {
+            const cleanText = (text || '').trim();
+            if (!cleanText) return;
+
+            const targetMode = categoryMode || currentMode;
+            const box = document.getElementById(`transcript-box-${targetMode}`);
+            if (box) box.value = '';
+
+            const now = new Date();
+            const newNote = {
+                id: Date.now().toString(),
+                timestamp: now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+                           ' • ' +
+                           now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr',
+                text: cleanText,
+                category: targetMode
+            };
+
+            notes.unshift(newNote);
+            saveLocalNotes();
+            renderNotes();
+
+            const cfg = getDriveConfig();
+            if (cfg) {
+                try {
+                    const resp = await fetch(cfg.url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            token: cfg.token,
+                            action: 'add',
+                            id: newNote.id,
+                            timestamp: newNote.timestamp,
+                            text: newNote.text,
+                            category: newNote.category
+                        })
+                    });
+                    const data = await resp.json();
+                    if (data.status === 'ok') {
+                        updateSyncBadge('live');
+                        showToast(`Gespeichert (${targetMode === 'Arbeit' ? 'Geschäftlich' : 'Privat'})`, 'success');
+                        return;
+                    }
+                } catch (err) {
+                    updateSyncBadge('local');
+                }
+            }
+            showToast('Lokal gespeichert', 'success');
+        }
+
+        async function deleteNote(id) {
+            notes = notes.filter(n => String(n.id) !== String(id));
+            saveLocalNotes();
+            renderNotes();
+
+            const cfg = getDriveConfig();
+            if (cfg) {
+                try {
+                    await fetch(cfg.url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            token: cfg.token,
+                            action: 'delete',
+                            id: String(id)
+                        })
+                    });
+                } catch (e) {}
+            }
+            showToast('Notiz gelöscht', 'info');
+        }
+
+        function copySingleNote(id) {
+            const note = notes.find(n => String(n.id) === String(id));
+            if (!note) return;
+            copyToClipboard(note.text);
+            showToast('Notiz kopiert!', 'success');
+        }
+
+        function copyAllNotes(mode) {
+            const targetMode = mode || currentMode;
+            const filtered = notes.filter(n => (n.category || 'Privat') === targetMode);
+            if (filtered.length === 0) {
+                showToast('Keine Notizen in diesem Bereich.', 'info');
+                return;
+            }
+            const label = targetMode === 'Arbeit' ? 'Geschäftlich' : 'Privat';
+            const allText = filtered.map(n => `[${n.timestamp} • ${label}]\n${n.text}`).join('\n\n---\n\n');
+            copyToClipboard(allText);
+            showToast('Alle Notizen kopiert!', 'success');
+        }
+
+        function copyToClipboard(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).catch(() => {});
+                return;
+            }
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+        }
+
+        function renderNotesForMode(mode) {
+            const list = document.getElementById(`notes-list-${mode}`);
+            const empty = document.getElementById(`empty-state-${mode}`);
+            const count = document.getElementById(`note-count-${mode}`);
+            if (!list || !empty || !count) return;
+
+            const isBiz = mode === 'Arbeit';
+            const filtered = notes.filter(n => (n.category || 'Privat') === mode);
+            count.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            const cardCls = isBiz ? 'card-arbeit border-l-4 border-l-emerald-500' : 'card-privat border-l-4 border-l-indigo-500';
+            const timeCls = isBiz ? 'text-emerald-300' : 'text-indigo-300';
+            const badgeClass = isBiz
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35';
+            const badgeLabel = isBiz ? 'Geschäftlich' : 'Privat';
+
+            list.innerHTML = filtered.map(note => `
+                <div class="${cardCls} rounded-2xl p-4 sm:p-5 shadow-md">
+                    <div class="flex items-center justify-between mb-2 gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[11px] font-semibold ${timeCls}">
+                                <i class="fa-regular fa-clock mr-1"></i>${escapeHTML(note.timestamp)}
+                            </span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">
+                                ${badgeLabel}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="copySingleNote('${escapeHTML(note.id)}')" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-colors" title="Kopieren">
+                                <i class="fa-regular fa-copy"></i>
+                            </button>
+                            <button onclick="deleteNote('${escapeHTML(note.id)}')" class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors" title="Löschen">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-sm sm:text-base text-slate-100 leading-relaxed whitespace-pre-line">${escapeHTML(note.text)}</p>
+                </div>
+            `).join('');
+        }
+
+        function renderNotes() {
+            renderNotesForMode('Privat');
+            renderNotesForMode('Arbeit');
+        }
+
+        // ==========================================
+        // EINSTELLUNGS-MODAL (GOOGLE DRIVE)
+        // ==========================================
+        function openSettingsModal() {
+            let url = '';
+            let token = '';
+            try {
+                url = localStorage.getItem(STORAGE_URL_KEY) || '';
+                token = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+            } catch (e) {}
+
+            document.getElementById('input-drive-url').value = url;
+            document.getElementById('input-drive-token').value = token;
+            document.getElementById('input-gemini-key').value = getGeminiKey();
+            updateGeminiKeyStatusUI();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function toggleGeminiKeyVisibility() {
+            const input = document.getElementById('input-gemini-key');
+            const icon = document.getElementById('gemini-eye-icon');
+            if (!input || !icon) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash text-xs';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye text-xs';
+            }
+        }
+
+        async function saveAndTestGeminiKey() {
+            const input = document.getElementById('input-gemini-key');
+            const btn = document.getElementById('btn-save-key');
+            const cleaned = cleanApiKey(input ? input.value : '');
+            if (input) input.value = cleaned;
+
+            if (!cleaned) {
+                setStoredGeminiKey('');
+                showToast('API-Key entfernt.', 'info');
+                return;
+            }
+
+            // Sofort lokal speichern, damit der Key auf jeden Fall übernommen ist
+            setStoredGeminiKey(cleaned);
+
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Prüfe...';
+            }
+            updateGeminiKeyStatusUI('Speichere & prüfe API-Key...', false);
+
+            try {
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash?key=${encodeURIComponent(cleaned)}`);
+                const data = await resp.json();
+                if (!resp.ok || data.error) {
+                    updateGeminiKeyStatusUI(`Gespeichert, aber Google meldet: ${data?.error?.message || 'Ungültiger Key'}`, true);
+                    showToast('Key ist ungültig – bitte prüfen.', 'error');
+                } else {
+                    updateGeminiKeyStatusUI(`✓ Geprüft & gespeichert (${maskKeyPreview(cleaned)}) – Lautlos-Modus aktiv`, false);
+                    showToast('API-Key gespeichert & Lautlos-Modus aktiv!', 'success');
+                }
+            } catch (err) {
+                updateGeminiKeyStatusUI();
+                showToast('API-Key lokal gespeichert!', 'success');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Key übernehmen';
+                }
+            }
+        }
+
+        function saveDriveSettings() {
+            const url = document.getElementById('input-drive-url').value.trim();
+            const token = document.getElementById('input-drive-token').value.trim();
+            const geminiInput = document.getElementById('input-gemini-key');
+            const savedKey = setStoredGeminiKey(geminiInput ? geminiInput.value : '');
+            if (geminiInput) geminiInput.value = savedKey;
+
+            if (url && token) {
+                try {
+                    localStorage.setItem(STORAGE_URL_KEY, url);
+                    localStorage.setItem(STORAGE_TOKEN_KEY, token);
+                } catch (e) {}
+                closeSettingsModal();
+                if (savedKey) {
+                    showToast('Drive & Lautlos-Key gespeichert!', 'success');
+                }
+                syncWithDrive(!savedKey);
+            } else if (!url && !token) {
+                closeSettingsModal();
+                showToast(savedKey ? 'API-Key gespeichert – Lautlos-Modus aktiv!' : 'Einstellungen gespeichert.', 'success');
+            } else {
+                // Falls nur URL oder nur Token ausgefüllt ist: Key trotzdem behalten!
+                showToast(
+                    savedKey
+                        ? 'API-Key wurde gespeichert! (Für Drive bitte URL & Token gemeinsam ausfüllen)'
+                        : 'Für Google Drive bitte URL und Token gemeinsam ausfüllen.',
+                    savedKey ? 'success' : 'error'
+                );
+            }
+        }
+
+        function clearDriveSettings() {
+            try {
+                localStorage.removeItem(STORAGE_URL_KEY);
+                localStorage.removeItem(STORAGE_TOKEN_KEY);
+            } catch (e) {}
+            setStoredGeminiKey('');
+            updateSyncBadge('local');
+            closeSettingsModal();
+            showToast('Verbindungen getrennt.', 'info');
+        }
+
+        // ==========================================
+        // HILFSFUNKTIONEN
+        // ==========================================
+        let toastTimer = null;
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-msg');
+
+            text.textContent = msg;
+            if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
+            else if (type === 'error') icon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-lg';
+            else icon.className = 'fa-solid fa-circle-info theme-accent-text text-lg';
+
+            toast.classList.remove('opacity-0', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-4');
+            }, 2600);
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        window.addEventListener('resize', () => {
+            if (isRecording) resizeWaveformCanvas(recordingMode);
+            updateSliderPosition(false);
+        });
+
+        window.addEventListener('load', () => {
+            loadLocalNotes();
+            setMode('Privat');
+            updateEngineSubtitle();
+            initInteractivePageSlide();
+            syncWithDrive(false);
+        });
+    </script>
+</body>
+</html>
