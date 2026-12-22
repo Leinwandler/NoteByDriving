@@ -370,43 +370,55 @@
             wrapper.classList.remove('hidden');
             resizeWaveformCanvas();
 
-            try {
-                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                const source = audioContext.createMediaStreamSource(micStream);
-                analyser = audioContext.createAnalyser();
-                analyser.fftSize = 128;
-                source.connect(analyser);
+            // Rein visuelle Wellenform-Animation (ohne getUserMedia),
+            // damit die Browser-Spracherkennung (SpeechRecognition) das Mikrofon exklusiv nutzen kann.
+            const canvas = document.getElementById('waveform-canvas');
+            const ctx = canvas.getContext('2d');
+            let phase = 0;
 
-                const bufferLength = analyser.frequencyBinCount;
-                const dataArray = new Uint8Array(bufferLength);
-                const canvas = document.getElementById('waveform-canvas');
-                const ctx = canvas.getContext('2d');
+            function draw() {
+                if (!isRecording) return;
+                waveAnimId = requestAnimationFrame(draw);
+                phase += 0.14;
 
-                function draw() {
-                    if (!isRecording) return;
-                    waveAnimId = requestAnimationFrame(draw);
-                    analyser.getByteFrequencyData(dataArray);
+                const w = canvas.width;
+                const h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
 
-                    const w = canvas.width;
-                    const h = canvas.height;
-                    ctx.clearRect(0, 0, w, h);
+                const barCount = 32;
+                const gap = w * 0.012;
+                const barWidth = (w - gap * (barCount - 1)) / barCount;
+                const isBusiness = currentMode === 'Arbeit';
 
-                    const barCount = 32;
-                    const gap = w * 0.012;
-                    const barWidth = (w - gap * (barCount - 1)) / barCount;
-                    const isBusiness = currentMode === 'Arbeit';
+                const grad = ctx.createLinearGradient(0, 0, w, 0);
+                if (isBusiness) {
+                    grad.addColorStop(0, '#10b981');
+                    grad.addColorStop(0.5, '#34d399');
+                    grad.addColorStop(1, '#14b8a6');
+                } else {
+                    grad.addColorStop(0, '#6366f1');
+                    grad.addColorStop(0.5, '#a855f7');
+                    grad.addColorStop(1, '#818cf8');
+                }
+                ctx.fillStyle = grad;
 
-                    const grad = ctx.createLinearGradient(0, 0, w, 0);
-                    if (isBusiness) {
-                        grad.addColorStop(0, '#10b981');
-                        grad.addColorStop(0.5, '#34d399');
-                        grad.addColorStop(1, '#14b8a6');
-                    } else {
-                        grad.addColorStop(0, '#6366f1');
-                        grad.addColorStop(0.5, '#a855f7');
-                        grad.addColorStop(1, '#818cf8');
-                    }
+                for (let i = 0; i < barCount; i++) {
+                    const wave1 = Math.sin(phase + i * 0.35);
+                    const wave2 = Math.cos(phase * 1.4 - i * 0.22);
+                    const normalized = (wave1 * 0.6 + wave2 * 0.4 + 1) / 2;
+                    const minH = h * 0.14;
+                    const barH = Math.max(minH, normalized * h * 0.88);
+                    const x = i * (barWidth + gap);
+                    const y = (h - barH) / 2;
+                    const radius = Math.min(barWidth / 2, barH / 2);
+
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, barWidth, barH, radius);
+                    ctx.fill();
+                }
+            }
+            draw();
+        }
                     ctx.fillStyle = grad;
 
                     for (let i = 0; i < barCount; i++) {
