@@ -419,27 +419,6 @@
             }
             draw();
         }
-                    ctx.fillStyle = grad;
-
-                    for (let i = 0; i < barCount; i++) {
-                        const dataIndex = Math.floor((i / barCount) * bufferLength * 0.75);
-                        const value = dataArray[dataIndex] / 255;
-                        const minH = h * 0.12;
-                        const barH = Math.max(minH, value * h * 0.92);
-                        const x = i * (barWidth + gap);
-                        const y = (h - barH) / 2;
-                        const radius = Math.min(barWidth / 2, barH / 2);
-
-                        ctx.beginPath();
-                        ctx.roundRect(x, y, barWidth, barH, radius);
-                        ctx.fill();
-                    }
-                }
-                draw();
-            } catch (err) {
-                showToast('Mikrofon konnte nicht geöffnet werden.', 'error');
-            }
-        }
 
         function stopWaveform() {
             if (waveAnimId) cancelAnimationFrame(waveAnimId);
