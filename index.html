@@ -9,6 +9,110 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="DriveNote">
     <title>DriveNote – Sprachnotizen</title>
+    <link rel="icon" id="app-favicon" type="image/png">
+    <link rel="apple-touch-icon" id="app-touch-icon">
+    <script>
+        // Erzeugt beim Start echte 192x192 & 512x512 PNG-Icons und bindet das PWA-Manifest für Vollbild-Installation ein
+        (function setupSingleFilePWA() {
+            function drawRoundedRect(ctx, x, y, w, h, r) {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + w, y, x + w, y + h, r);
+                ctx.arcTo(x + w, y + h, x, y + h, r);
+                ctx.arcTo(x, y + h, x, y, r);
+                ctx.arcTo(x, y, x + w, y, r);
+                ctx.closePath();
+            }
+
+            function createAppIconPng(size) {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                // Dunkler App-Hintergrund
+                ctx.fillStyle = '#061210';
+                ctx.fillRect(0, 0, size, size);
+
+                // Zentriertes Farbverlaufs-Badge (Safe-Zone für Android Maskable Icons)
+                const pad = size * 0.12;
+                const box = size - pad * 2;
+                const grad = ctx.createLinearGradient(pad, pad, size - pad, size - pad);
+                grad.addColorStop(0, '#10b981');
+                grad.addColorStop(0.55, '#0d9488');
+                grad.addColorStop(1, '#6366f1');
+                ctx.fillStyle = grad;
+                drawRoundedRect(ctx, pad, pad, box, box, size * 0.22);
+                ctx.fill();
+
+                // Weißes Mikrofon-Symbol
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                const cx = size / 2;
+                const micW = size * 0.17;
+                const micH = size * 0.28;
+                const micX = cx - micW / 2;
+                const micY = size * 0.27;
+                drawRoundedRect(ctx, micX, micY, micW, micH, micW / 2);
+                ctx.fill();
+
+                // Mikrofon-Bügel & Fuß
+                ctx.lineWidth = Math.max(4, size * 0.048);
+                ctx.beginPath();
+                ctx.arc(cx, micY + micH * 0.68, micW * 0.92, 0, Math.PI, false);
+                ctx.stroke();
+
+                const stemTop = micY + micH * 0.68 + micW * 0.92;
+                const stemBottom = size * 0.73;
+                ctx.beginPath();
+                ctx.moveTo(cx, stemTop);
+                ctx.lineTo(cx, stemBottom);
+                ctx.moveTo(cx - size * 0.11, stemBottom);
+                ctx.lineTo(cx + size * 0.11, stemBottom);
+                ctx.stroke();
+
+                return canvas.toDataURL('image/png');
+            }
+
+            try {
+                const icon192 = createAppIconPng(192);
+                const icon512 = createAppIconPng(512);
+
+                const fav = document.getElementById('app-favicon');
+                const touch = document.getElementById('app-touch-icon');
+                if (fav) fav.href = icon192;
+                if (touch) touch.href = icon192;
+
+                const cleanUrl = window.location.origin + window.location.pathname;
+                const scopeUrl = cleanUrl.substring(0, cleanUrl.lastIndexOf('/') + 1);
+
+                const manifest = {
+                    id: cleanUrl,
+                    name: 'DriveNote – Sprachnotizen',
+                    short_name: 'DriveNote',
+                    description: 'Sprachnotizen & Ideen mit Google Drive Sync',
+                    start_url: cleanUrl,
+                    scope: scopeUrl,
+                    display: 'standalone',
+                    orientation: 'portrait',
+                    background_color: '#061210',
+                    theme_color: '#061210',
+                    icons: [
+                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+                document.head.appendChild(link);
+            } catch (e) {}
+        })();
+    </script>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome -->
@@ -216,6 +320,10 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button type="button" id="btn-install-pwa" onclick="triggerPwaInstall()" class="hidden theme-card hover:bg-white/5 text-emerald-300 border border-emerald-500/35 px-2.5 sm:px-3 h-9 sm:h-10 rounded-xl text-xs font-bold items-center gap-1.5 transition-colors" title="Als Vollbild-App installieren">
+                <i class="fa-solid fa-download text-xs"></i>
+                <span class="hidden sm:inline">App</span>
+            </button>
             <button type="button" onclick="syncWithDrive(true)" class="theme-card hover:bg-white/5 text-slate-300 hover:text-white w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors" title="Mit Google Drive synchronisieren">
                 <i id="sync-icon" class="fa-solid fa-arrows-rotate text-xs sm:text-sm"></i>
             </button>
@@ -539,117 +647,198 @@
         </div>
     </div>
 
+    <!-- Modal: Hinweis zur Vollbild-App auf dem Handy -->
+    <div id="install-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="theme-card rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button theme-accent-text"></i> Als Vollbild-App nutzen
+                </h3>
+                <button type="button" onclick="closeInstallModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                Tippe in deinem Handy-Browser oben rechts auf das Menü <strong>(⋮)</strong> und wähle <strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong>.
+            </p>
+            <p class="text-[11px] text-slate-400 leading-relaxed mb-5">
+                Durch das neue App-Manifest startet DriveNote danach mit eigenem Mikrofon-Icon im <strong>echten Vollbild ohne Browser-Adressleiste</strong>. (Lösche ggf. vorher die alte Verknüpfung vom Startbildschirm.)
+            </p>
+            <button type="button" onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl text-xs font-bold text-white theme-btn-primary">
+                Verstanden
+            </button>
+        </div>
+    </div>
+
     <script>
         // ==========================================
-        // ZUSTAND & KONFIGURATION
+        // ZUSTAND & SPEICHER-HILFSFUNKTIONEN
         // ==========================================
-        const STORAGE_NOTES_KEY = 'drivenote_html_notes_v1';
-        const STORAGE_URL_KEY = 'drivenote_apps_script_url';
-        const STORAGE_TOKEN_KEY = 'drivenote_apps_script_token';
-        const STORAGE_GEMINI_KEY = 'drivenote_gemini_api_key';
-
-        // Reihenfolge der 3 Slides: Links = Privat, Mitte (Start) = Arbeit, Rechts = Nerdy
-        const SLIDE_MODES = ['Privat', 'Arbeit', 'Nerdy'];
-
-        let currentMode = 'Arbeit'; // Startslide: Geschäftlich
-        let recordingMode = 'Arbeit';
-        let notes = [];
-        let isRecording = false;
-        let isTranscribing = false;
-        let preTypedText = '';
-
-        const DEFAULT_PLACEHOLDERS = {
-            Privat: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen Gedanken direkt einzugeben...',
-            Arbeit: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen geschäftlichen Gedanken direkt einzugeben...',
-            Nerdy: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deine Programmier-Idee direkt einzugeben...'
+        const STORAGE_KEYS = {
+            NOTES: 'drivenote_notes_v3',
+            DRIVE_URL: 'drivenote_drive_url',
+            DRIVE_TOKEN: 'drivenote_drive_token',
+            GEMINI_KEY: 'drivenote_gemini_key'
         };
 
-        function normalizeCategory(rawCat) {
-            const c = String(rawCat || '').trim();
-            if (c === 'Arbeit' || c === 'Geschäftlich') return 'Arbeit';
-            if (c === 'Nerdy' || c === 'Nerdy Stuff') return 'Nerdy';
-            return 'Privat';
-        }
+        const MODES = ['Privat', 'Arbeit', 'Nerdy'];
+        let currentMode = 'Arbeit';
+        let notes = [];
 
-        function getCategoryDisplayLabel(mode) {
-            if (mode === 'Arbeit') return 'Geschäftlich';
-            if (mode === 'Nerdy') return 'Nerdy Stuff';
-            return 'Privat';
-        }
-
-        function getSheetCategoryValue(mode) {
-            if (mode === 'Nerdy') return 'Nerdy Stuff';
-            if (mode === 'Arbeit') return 'Arbeit';
-            return 'Privat';
-        }
-
-        // Standard-Spracherkennung (bereinigt gegen Doppel-/Dreifach-Aufnahme)
+        // Aufnahme-Zustand
+        let isRecording = false;
+        let recordingMode = null;
         let recognition = null;
-        let committedText = '';
-        let currentUtterance = '';
-        let restartTimer = null;
-
-        // Lautlos-Modus (MediaRecorder + echte Live-Wellenform über Gemini)
         let mediaRecorder = null;
         let mediaStream = null;
         let audioChunks = [];
-        let audioCtx = null;
+        let audioContext = null;
         let analyserNode = null;
-        let waveAnimId = null;
+        let waveformAnimId = null;
+        let manualStopRequested = false;
+        let finalTranscriptSegments = [];
+        let interimTranscriptText = '';
+        let preExistingText = '';
+
+        function setStoredItem(key, value) {
+            const clean = String(value || '').trim();
+            try {
+                localStorage.setItem(key, clean);
+            } catch (e) {}
+            try {
+                const expires = new Date(Date.now() + 365 * 864e5).toUTCString();
+                document.cookie = encodeURIComponent(key) + '=' + encodeURIComponent(clean) + '; expires=' + expires + '; path=/; SameSite=Lax';
+            } catch (e) {}
+        }
+
+        function getStoredItem(key) {
+            try {
+                const val = localStorage.getItem(key);
+                if (val !== null && val !== '') return val.trim();
+            } catch (e) {}
+            try {
+                const match = document.cookie.match(new RegExp('(?:^|; )' + encodeURIComponent(key).replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)'));
+                if (match) return decodeURIComponent(match[1]).trim();
+            } catch (e) {}
+            return '';
+        }
+
+        function removeStoredItem(key) {
+            try { localStorage.removeItem(key); } catch (e) {}
+            try {
+                document.cookie = encodeURIComponent(key) + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
+            } catch (e) {}
+        }
+
+        function getDriveConfig() {
+            return {
+                url: getStoredItem(STORAGE_KEYS.DRIVE_URL),
+                token: getStoredItem(STORAGE_KEYS.DRIVE_TOKEN),
+                geminiKey: getStoredItem(STORAGE_KEYS.GEMINI_KEY)
+            };
+        }
 
         // ==========================================
-        // MODUS-WECHSEL & ECHTES SEITEN-SCHIEBEN
+        // TOAST-MELDUNGEN (KEIN ALERT)
         // ==========================================
-        function updateSliderPosition(animate = true) {
-            const track = document.getElementById('slider-track');
-            if (!track) return;
-            track.classList.toggle('smooth-slide', animate);
-            const idx = Math.max(0, SLIDE_MODES.indexOf(currentMode));
-            const percent = -(idx * (100 / SLIDE_MODES.length));
-            track.style.transform = `translate3d(${percent}%, 0, 0)`;
+        let toastTimeout = null;
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+            if (!toast || !toastMsg || !toastIcon) return;
+
+            toastMsg.textContent = msg;
+            toastIcon.className = 'text-lg ';
+            if (type === 'success') {
+                toastIcon.className += 'fa-solid fa-circle-check text-emerald-400';
+            } else if (type === 'error') {
+                toastIcon.className += 'fa-solid fa-triangle-exclamation text-rose-400';
+            } else {
+                toastIcon.className += 'fa-solid fa-circle-info theme-accent-text';
+            }
+
+            toast.classList.remove('opacity-0', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-4');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3200);
+        }
+
+        // ==========================================
+        // SLIDES & FARBMODUS (PRIVAT | GESCHÄFTLICH | NERDY)
+        // ==========================================
+        function modeToCategory(mode) {
+            if (mode === 'Arbeit') return 'Arbeit';
+            if (mode === 'Nerdy') return 'Nerdy Stuff';
+            return 'Privat';
+        }
+
+        function noteMatchesMode(note, mode) {
+            const cat = String(note.category || 'Privat').trim();
+            if (mode === 'Arbeit') return cat === 'Arbeit' || cat === 'Geschäftlich';
+            if (mode === 'Nerdy') return cat === 'Nerdy Stuff' || cat === 'Nerdy';
+            return cat === 'Privat' || (!cat);
         }
 
         function setMode(mode, animate = true) {
-            const normalized = normalizeCategory(mode);
-            if (isRecording && normalized !== recordingMode) {
-                showToast('Bitte erst die laufende Aufnahme stoppen.', 'info');
-                updateSliderPosition(true);
-                return;
+            if (!MODES.includes(mode)) mode = 'Arbeit';
+            currentMode = mode;
+
+            document.body.classList.remove('mode-business', 'mode-nerdy');
+            const metaTheme = document.getElementById('meta-theme-color');
+
+            if (mode === 'Arbeit') {
+                document.body.classList.add('mode-business');
+                if (metaTheme) metaTheme.setAttribute('content', '#061210');
+            } else if (mode === 'Nerdy') {
+                document.body.classList.add('mode-nerdy');
+                if (metaTheme) metaTheme.setAttribute('content', '#14100b');
+            } else {
+                if (metaTheme) metaTheme.setAttribute('content', '#090d16');
             }
 
-            currentMode = normalized;
-            const isBusiness = currentMode === 'Arbeit';
-            const isNerdy = currentMode === 'Nerdy';
-
-            document.body.classList.toggle('mode-business', isBusiness);
-            document.body.classList.toggle('mode-nerdy', isNerdy);
-
-            const metaColor = document.getElementById('meta-theme-color');
-            if (metaColor) {
-                metaColor.setAttribute('content', isNerdy ? '#14100b' : (isBusiness ? '#061210' : '#090d16'));
-            }
-
+            // Obere Modus-Pills aktualisieren
             const pillPrivat = document.getElementById('pill-privat');
             const pillBusiness = document.getElementById('pill-business');
             const pillNerdy = document.getElementById('pill-nerdy');
-            const inactiveCls = 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-transparent text-slate-400 border-transparent hover:text-white';
 
-            pillPrivat.className = currentMode === 'Privat'
-                ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-indigo-500/20 text-indigo-300 border-indigo-400/60 shadow-lg shadow-indigo-900/40'
-                : inactiveCls;
-
-            pillBusiness.className = isBusiness
-                ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-emerald-500/20 text-emerald-300 border-emerald-400/60 shadow-lg shadow-emerald-900/40'
-                : inactiveCls;
-
-            pillNerdy.className = isNerdy
-                ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-[#c88d48]/20 text-[#e6c294] border-[#c88d48]/60 shadow-lg shadow-black/40'
-                : inactiveCls;
+            const inactiveCls = 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-white/5 text-slate-400 border-white/10 hover:text-white';
+            if (pillPrivat) {
+                pillPrivat.className = mode === 'Privat'
+                    ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-indigo-500/20 text-indigo-200 border-indigo-400/50 shadow-sm'
+                    : inactiveCls;
+            }
+            if (pillBusiness) {
+                pillBusiness.className = mode === 'Arbeit'
+                    ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-emerald-500/20 text-emerald-200 border-emerald-400/50 shadow-sm'
+                    : inactiveCls;
+            }
+            if (pillNerdy) {
+                pillNerdy.className = mode === 'Nerdy'
+                    ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-[#c88d48]/25 text-[#f3d5ad] border-[#c88d48]/60 shadow-sm'
+                    : inactiveCls;
+            }
 
             updateSliderPosition(animate);
         }
 
-        // Interaktives Mitziehen der 3 Seiten per Finger (Touch) & Maus
+        function updateSliderPosition(animate = true) {
+            const track = document.getElementById('slider-track');
+            if (!track) return;
+            const idx = MODES.indexOf(currentMode);
+            if (animate) {
+                track.classList.add('smooth-slide');
+            } else {
+                track.classList.remove('smooth-slide');
+            }
+            const pct = -(idx * (100 / 3));
+            track.style.transform = `translate3d(${pct}%, 0, 0)`;
+        }
+
         function initInteractivePageSlide() {
             const viewport = document.getElementById('slider-viewport');
             const track = document.getElementById('slider-track');
@@ -657,298 +846,134 @@
 
             let startX = 0;
             let startY = 0;
-            let currentDx = 0;
-            let dragging = false;
-            let axisLocked = null; // 'x' oder 'y'
+            let deltaX = 0;
+            let isDragging = false;
+            let directionLocked = null; // 'h' | 'v'
 
-            function onStart(clientX, clientY, target) {
-                if (isRecording || isTranscribing) return;
-                if (target.closest('button, textarea, input, a')) return;
-                startX = clientX;
-                startY = clientY;
-                currentDx = 0;
-                dragging = true;
-                axisLocked = null;
+            function isIgnoredTarget(el) {
+                return el && el.closest && el.closest('textarea, input, button, a');
             }
 
-            function onMove(clientX, clientY, event) {
-                if (!dragging) return;
-                const dx = clientX - startX;
-                const dy = clientY - startY;
+            function onStart(x, y, target) {
+                if (isIgnoredTarget(target)) return;
+                startX = x;
+                startY = y;
+                deltaX = 0;
+                isDragging = true;
+                directionLocked = null;
+            }
 
-                if (!axisLocked) {
-                    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-                    if (Math.abs(dx) > Math.abs(dy) * 1.25) {
-                        axisLocked = 'x';
-                        track.classList.remove('smooth-slide');
-                    } else {
-                        // Vertikales Scrollen sofort freigeben
-                        axisLocked = 'y';
-                        dragging = false;
-                        return;
-                    }
+            function onMove(x, y, e) {
+                if (!isDragging) return;
+                const dx = x - startX;
+                const dy = y - startY;
+
+                if (!directionLocked) {
+                    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                    directionLocked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'h' : 'v';
                 }
 
-                if (axisLocked === 'x') {
-                    if (event && event.cancelable) event.preventDefault();
-                    currentDx = dx;
-                    const width = viewport.clientWidth || window.innerWidth;
-                    const idx = Math.max(0, SLIDE_MODES.indexOf(currentMode));
-                    const basePx = -idx * width;
-
-                    // Sanfter Gummiband-Widerstand an den beiden Außenrändern (ganz links & ganz rechts)
-                    let effectiveDx = dx;
-                    if ((idx === 0 && dx > 0) || (idx === SLIDE_MODES.length - 1 && dx < 0)) {
-                        effectiveDx = dx * 0.28;
-                    }
-
-                    track.style.transform = `translate3d(${basePx + effectiveDx}px, 0, 0)`;
+                if (directionLocked === 'v') {
+                    isDragging = false;
+                    return;
                 }
+
+                if (e && e.cancelable) e.preventDefault();
+                track.classList.remove('smooth-slide');
+
+                const idx = MODES.indexOf(currentMode);
+                const vw = viewport.clientWidth || window.innerWidth;
+                let effectiveDx = dx;
+                if ((idx === 0 && dx > 0) || (idx === MODES.length - 1 && dx < 0)) {
+                    effectiveDx = dx * 0.28; // Sanfter Widerstand am Rand
+                }
+                deltaX = dx;
+                const basePct = -(idx * (100 / 3));
+                const movePct = (effectiveDx / (vw * 3)) * 100;
+                track.style.transform = `translate3d(${basePct + movePct}%, 0, 0)`;
             }
 
             function onEnd() {
-                if (!dragging) return;
-                dragging = false;
+                if (!isDragging) return;
+                isDragging = false;
+                if (directionLocked !== 'h') return;
 
-                if (axisLocked === 'x') {
-                    const width = viewport.clientWidth || window.innerWidth;
-                    const threshold = Math.min(75, width * 0.18);
-                    const idx = Math.max(0, SLIDE_MODES.indexOf(currentMode));
+                const vw = viewport.clientWidth || window.innerWidth;
+                const threshold = Math.min(90, vw * 0.18);
+                const idx = MODES.indexOf(currentMode);
 
-                    if (currentDx < -threshold && idx < SLIDE_MODES.length - 1) {
-                        setMode(SLIDE_MODES[idx + 1]);
-                    } else if (currentDx > threshold && idx > 0) {
-                        setMode(SLIDE_MODES[idx - 1]);
-                    } else {
-                        updateSliderPosition(true);
-                    }
+                if (deltaX < -threshold && idx < MODES.length - 1) {
+                    setMode(MODES[idx + 1], true);
+                } else if (deltaX > threshold && idx > 0) {
+                    setMode(MODES[idx - 1], true);
+                } else {
+                    updateSliderPosition(true);
                 }
-                axisLocked = null;
             }
 
-            // Touch Events (Android / iOS)
             viewport.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) return;
                 onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
             }, { passive: true });
 
             viewport.addEventListener('touchmove', (e) => {
+                if (e.touches.length !== 1) return;
                 onMove(e.touches[0].clientX, e.touches[0].clientY, e);
             }, { passive: false });
 
-            viewport.addEventListener('touchend', onEnd, { passive: true });
-            viewport.addEventListener('touchcancel', onEnd, { passive: true });
+            viewport.addEventListener('touchend', onEnd);
+            viewport.addEventListener('touchcancel', onEnd);
 
-            // Maus-Unterstützung für PC
+            // Maus-Unterstützung am PC
             viewport.addEventListener('mousedown', (e) => {
-                if (e.target.tagName === 'TEXTAREA') return;
+                if (e.button !== 0) return;
                 onStart(e.clientX, e.clientY, e.target);
             });
             window.addEventListener('mousemove', (e) => {
-                if (dragging) onMove(e.clientX, e.clientY, e);
+                if (!isDragging) return;
+                onMove(e.clientX, e.clientY, e);
             });
             window.addEventListener('mouseup', onEnd);
         }
 
         // ==========================================
-        // ANIMIERTE WELLENFORM (NUR BEI AUFNAHME)
+        // NOTIZEN SPEICHERN, LADEN & GOOGLE DRIVE SYNC
         // ==========================================
-        function resizeWaveformCanvas(mode) {
-            const canvas = document.getElementById(`waveform-canvas-${mode}`);
-            if (!canvas) return;
-            const rect = canvas.getBoundingClientRect();
-            const dpr = window.devicePixelRatio || 1;
-            if (rect.width > 0 && rect.height > 0) {
-                canvas.width = rect.width * dpr;
-                canvas.height = rect.height * dpr;
-            }
-        }
-
-        function startWaveform(mode, liveAnalyser = null) {
-            const wrapper = document.getElementById(`waveform-wrapper-${mode}`);
-            wrapper.classList.remove('hidden');
-            resizeWaveformCanvas(mode);
-
-            const canvas = document.getElementById(`waveform-canvas-${mode}`);
-            const ctx = canvas.getContext('2d');
-            let phase = 0;
-            const isBusiness = mode === 'Arbeit';
-            const isNerdy = mode === 'Nerdy';
-            const freqData = liveAnalyser ? new Uint8Array(liveAnalyser.frequencyBinCount) : null;
-
-            function draw() {
-                if (!isRecording) return;
-                waveAnimId = requestAnimationFrame(draw);
-                phase += 0.14;
-
-                if (liveAnalyser && freqData) {
-                    liveAnalyser.getByteFrequencyData(freqData);
-                }
-
-                const w = canvas.width;
-                const h = canvas.height;
-                ctx.clearRect(0, 0, w, h);
-
-                const barCount = 32;
-                const gap = w * 0.012;
-                const barWidth = (w - gap * (barCount - 1)) / barCount;
-
-                const grad = ctx.createLinearGradient(0, 0, w, 0);
-                if (isNerdy) {
-                    grad.addColorStop(0, '#b47b38');
-                    grad.addColorStop(0.5, '#e6c294');
-                    grad.addColorStop(1, '#c88d48');
-                } else if (isBusiness) {
-                    grad.addColorStop(0, '#10b981');
-                    grad.addColorStop(0.5, '#34d399');
-                    grad.addColorStop(1, '#14b8a6');
-                } else {
-                    grad.addColorStop(0, '#6366f1');
-                    grad.addColorStop(0.5, '#a855f7');
-                    grad.addColorStop(1, '#818cf8');
-                }
-                ctx.fillStyle = grad;
-
-                for (let i = 0; i < barCount; i++) {
-                    let normalized;
-                    if (liveAnalyser && freqData) {
-                        const bin = Math.min(freqData.length - 1, Math.floor((i / barCount) * (freqData.length * 0.75)));
-                        normalized = Math.max(0.08, (freqData[bin] / 255) * 1.15);
-                    } else {
-                        const wave1 = Math.sin(phase + i * 0.35);
-                        const wave2 = Math.cos(phase * 1.4 - i * 0.22);
-                        normalized = (wave1 * 0.6 + wave2 * 0.4 + 1) / 2;
-                    }
-
-                    const minH = h * 0.14;
-                    const barH = Math.min(h * 0.94, Math.max(minH, normalized * h * 0.88));
-                    const x = i * (barWidth + gap);
-                    const y = (h - barH) / 2;
-                    const radius = Math.min(barWidth / 2, barH / 2);
-
-                    ctx.beginPath();
-                    if (ctx.roundRect) {
-                        ctx.roundRect(x, y, barWidth, barH, radius);
-                    } else {
-                        ctx.rect(x, y, barWidth, barH);
-                    }
-                    ctx.fill();
-                }
-            }
-            draw();
-        }
-
-        function stopWaveform(mode) {
-            if (waveAnimId) {
-                cancelAnimationFrame(waveAnimId);
-                waveAnimId = null;
-            }
-            if (audioCtx) {
-                try { audioCtx.close(); } catch (e) {}
-                audioCtx = null;
-                analyserNode = null;
-            }
-            const wrapper = document.getElementById(`waveform-wrapper-${mode}`);
-            if (wrapper) wrapper.classList.add('hidden');
-        }
-
-        // ==========================================
-        // AUFNAHME-ENGINE (LAUTLOS-MODUS ODER BEREINIGTE SPRACHERKENNUNG)
-        // ==========================================
-        let memoryGeminiKey = '';
-
-        function cleanApiKey(raw) {
-            return String(raw || '').replace(/[\s"'`]/g, '').trim();
-        }
-
-        function setStoredGeminiKey(rawKey) {
-            const cleaned = cleanApiKey(rawKey);
-            memoryGeminiKey = cleaned;
-
+        function loadLocalNotes() {
             try {
-                if (cleaned) {
-                    localStorage.setItem(STORAGE_GEMINI_KEY, cleaned);
-                } else {
-                    localStorage.removeItem(STORAGE_GEMINI_KEY);
-                }
-            } catch (e) {}
-
-            // Cookie-Fallback, falls der mobile Browser / WebView localStorage blockiert
-            try {
-                if (cleaned) {
-                    document.cookie = `${STORAGE_GEMINI_KEY}=${encodeURIComponent(cleaned)}; max-age=31536000; path=/; SameSite=Strict`;
-                } else {
-                    document.cookie = `${STORAGE_GEMINI_KEY}=; max-age=0; path=/; SameSite=Strict`;
-                }
-            } catch (e) {}
-
-            updateEngineSubtitle();
-            updateGeminiKeyStatusUI();
-            return cleaned;
-        }
-
-        function getGeminiKey() {
-            if (memoryGeminiKey) return memoryGeminiKey;
-            try {
-                const fromLs = cleanApiKey(localStorage.getItem(STORAGE_GEMINI_KEY));
-                if (fromLs) {
-                    memoryGeminiKey = fromLs;
-                    return fromLs;
-                }
-            } catch (e) {}
-
-            try {
-                const match = document.cookie.match(new RegExp('(?:^|; )' + STORAGE_GEMINI_KEY + '=([^;]*)'));
-                if (match && match[1]) {
-                    const fromCookie = cleanApiKey(decodeURIComponent(match[1]));
-                    if (fromCookie) {
-                        memoryGeminiKey = fromCookie;
-                        return fromCookie;
-                    }
-                }
-            } catch (e) {}
-
-            return '';
-        }
-
-        function maskKeyPreview(key) {
-            if (!key) return '';
-            if (key.length <= 10) return key.slice(0, 3) + '…';
-            return `${key.slice(0, 6)}…${key.slice(-4)}`;
-        }
-
-        function updateGeminiKeyStatusUI(customMsg = null, isError = false) {
-            const box = document.getElementById('gemini-key-status');
-            if (!box) return;
-            const key = getGeminiKey();
-
-            if (customMsg) {
-                box.className = isError
-                    ? 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                    : 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-                box.textContent = customMsg;
-                return;
+                const raw = localStorage.getItem(STORAGE_KEYS.NOTES);
+                notes = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(notes)) notes = [];
+            } catch (e) {
+                notes = [];
             }
+            renderAllNotes();
+        }
 
-            if (key) {
-                box.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-                box.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>Gespeichert (${escapeHTML(maskKeyPreview(key))}) – Lautlos-Modus aktiv`;
-            } else {
-                box.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-white/5 text-slate-400 border border-white/10';
-                box.textContent = 'Kein API-Key gespeichert (Standard-Spracherkennung aktiv)';
-            }
+        function saveLocalNotes() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+            } catch (e) {}
         }
 
         function updateEngineSubtitle() {
-            const hasKey = Boolean(getGeminiKey());
-            const sub = document.getElementById('engine-subtitle');
-            if (sub) {
-                sub.textContent = hasKey
-                    ? 'Lautlos-Modus aktiv • Google Drive Sync'
-                    : 'Sprachnotizen • Google Drive Sync';
-            }
+            const { url, token, geminiKey } = getDriveConfig();
+            const syncBadge = document.getElementById('sync-badge');
             const silentBadge = document.getElementById('silent-badge');
+            const subtitle = document.getElementById('engine-subtitle');
+
+            if (syncBadge) {
+                if (url && token) {
+                    syncBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap';
+                    syncBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Live';
+                } else {
+                    syncBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap';
+                    syncBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal';
+                }
+            }
+
             if (silentBadge) {
-                if (hasKey) {
+                if (geminiKey) {
                     silentBadge.classList.remove('hidden');
                     silentBadge.classList.add('flex');
                 } else {
@@ -956,390 +981,210 @@
                     silentBadge.classList.remove('flex');
                 }
             }
-        }
 
-        // Hilfsfunktion zum sauberen Zusammenfügen ohne Wort-Dopplungen
-        function joinClean(base, addition) {
-            const a = (base || '').trim();
-            const b = (addition || '').trim();
-            if (!a) return b;
-            if (!b) return a;
-            if (a.toLowerCase().endsWith(b.toLowerCase())) return a;
-            if (b.toLowerCase().startsWith(a.toLowerCase())) return b;
-            return `${a} ${b}`;
-        }
-
-        // Fallback: Browser-Spracherkennung (falls kein Gemini-Key hinterlegt ist)
-        function createSpeechRecognition() {
-            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRec) {
-                showToast('Spracherkennung nicht unterstützt – bitte Lautlos-Key eintragen.', 'error');
-                return null;
-            }
-
-            const isAndroid = /Android/i.test(navigator.userAgent || '');
-            const rec = new SpeechRec();
-            rec.lang = 'de-DE';
-            rec.interimResults = true;
-            rec.maxAlternatives = 1;
-            // Auf Android verhindert continuous=false das doppelte/dreifache Aufsummieren
-            rec.continuous = !isAndroid;
-
-            rec.onresult = (event) => {
-                if (!isRecording) return;
-                let finalChunk = '';
-                let interimChunk = '';
-
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    const piece = (event.results[i][0].transcript || '').trim();
-                    if (!piece) continue;
-                    if (event.results[i].isFinal) {
-                        finalChunk = joinClean(finalChunk, piece);
-                    } else {
-                        interimChunk = joinClean(interimChunk, piece);
-                    }
-                }
-
-                if (finalChunk) {
-                    committedText = joinClean(committedText, finalChunk);
-                    currentUtterance = '';
-                } else {
-                    currentUtterance = interimChunk;
-                }
-
-                const box = document.getElementById(`transcript-box-${recordingMode}`);
-                if (box) {
-                    box.value = joinClean(committedText, currentUtterance);
-                    box.scrollTop = box.scrollHeight;
-                }
-            };
-
-            rec.onerror = (event) => {
-                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                    showToast('Bitte Mikrofon-Zugriff erlauben.', 'error');
-                    stopRecording(false);
-                }
-            };
-
-            rec.onend = () => {
-                if (!isRecording) return;
-                if (currentUtterance) {
-                    committedText = joinClean(committedText, currentUtterance);
-                    currentUtterance = '';
-                }
-                clearTimeout(restartTimer);
-                restartTimer = setTimeout(() => {
-                    if (!isRecording || !recognition) return;
-                    try { recognition.start(); } catch (e) {}
-                }, 120);
-            };
-
-            return rec;
-        }
-
-        // ==========================================
-        // 100 % LAUTLOS-AUFNAHME (MEDIARECORDER + GEMINI)
-        // ==========================================
-        function blobToBase64(blob) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onloadend = () => {
-                    const result = String(reader.result || '');
-                    const base64 = result.includes(',') ? result.split(',')[1] : result;
-                    resolve(base64);
-                };
-                reader.onerror = reject;
-                reader.readAsDataURL(blob);
-            });
-        }
-
-        function setTranscribingUI(mode, active) {
-            const btn = document.getElementById(`btn-record-${mode}`);
-            const icon = document.getElementById(`record-icon-${mode}`);
-            const label = document.getElementById(`record-label-${mode}`);
-            const status = document.getElementById(`status-text-${mode}`);
-            const dot = document.getElementById(`status-dot-${mode}`);
-
-            if (active) {
-                if (btn) btn.disabled = true;
-                if (icon) icon.className = 'fa-solid fa-spinner fa-spin text-3xl sm:text-4xl mb-1';
-                if (label) label.textContent = 'Text...';
-                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-                if (status) {
-                    status.textContent = 'Wandle Sprache in Text um...';
-                    status.className = 'text-xs font-bold uppercase tracking-wider text-amber-300';
-                }
-            } else {
-                if (btn) btn.disabled = false;
-                updateRecordButtonUI(mode, false);
+            if (subtitle) {
+                subtitle.textContent = geminiKey
+                    ? 'Lautlose KI-Aufnahme • Google Drive Sync'
+                    : 'Sprachnotizen • Google Drive Sync';
             }
         }
 
-        async function startSilentMediaRecording(mode) {
-            try {
-                // Ohne echoCancellation vermeidet Android das Umschalten in dumpfe Telefon-Qualität
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    audio: {
-                        echoCancellation: false,
-                        noiseSuppression: true,
-                        autoGainControl: true,
-                        channelCount: 1,
-                        sampleRate: 48000
-                    }
-                });
-
-                mediaStream = stream;
-                audioChunks = [];
-
-                const mimeCandidates = [
-                    'audio/webm;codecs=opus',
-                    'audio/webm',
-                    'audio/mp4',
-                    'audio/ogg;codecs=opus'
-                ];
-                let selectedMime = '';
-                if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported) {
-                    for (const mime of mimeCandidates) {
-                        if (MediaRecorder.isTypeSupported(mime)) {
-                            selectedMime = mime;
-                            break;
-                        }
-                    }
-                }
-
-                try {
-                    const recorderOpts = selectedMime
-                        ? { mimeType: selectedMime, audioBitsPerSecond: 128000 }
-                        : { audioBitsPerSecond: 128000 };
-                    mediaRecorder = new MediaRecorder(stream, recorderOpts);
-                } catch (optErr) {
-                    mediaRecorder = selectedMime
-                        ? new MediaRecorder(stream, { mimeType: selectedMime })
-                        : new MediaRecorder(stream);
-                }
-
-                mediaRecorder.ondataavailable = (e) => {
-                    if (e.data && e.data.size > 0) {
-                        audioChunks.push(e.data);
-                    }
-                };
-
-                // Live-Pegel für echte Stimm-Wellenform koppeln
-                analyserNode = null;
-                try {
-                    const AudioContextCls = window.AudioContext || window.webkitAudioContext;
-                    if (AudioContextCls) {
-                        audioCtx = new AudioContextCls();
-                        if (audioCtx.state === 'suspended') {
-                            await audioCtx.resume();
-                        }
-                        const source = audioCtx.createMediaStreamSource(stream);
-                        analyserNode = audioCtx.createAnalyser();
-                        analyserNode.fftSize = 128;
-                        source.connect(analyserNode);
-                    }
-                } catch (audioErr) {
-                    analyserNode = null;
-                }
-
-                const box = document.getElementById(`transcript-box-${mode}`);
-                if (box) {
-                    preTypedText = box.value.trim();
-                    box.readOnly = true;
-                    box.placeholder = '🔇 Lautlose Aufnahme aktiv – sprich ganz entspannt (auch mit Pausen)...';
-                }
-
-                mediaRecorder.start(250);
-                isRecording = true;
-                updateRecordButtonUI(mode, true);
-                startWaveform(mode, analyserNode);
-            } catch (err) {
-                const box = document.getElementById(`transcript-box-${mode}`);
-                if (box) {
-                    box.readOnly = false;
-                    box.placeholder = DEFAULT_PLACEHOLDERS[mode];
-                }
-                if (mediaStream) {
-                    mediaStream.getTracks().forEach(t => t.stop());
-                    mediaStream = null;
-                }
-                mediaRecorder = null;
-                isRecording = false;
-                updateRecordButtonUI(mode, false);
-                showToast('Mikrofon-Zugriff wurde blockiert oder nicht gefunden.', 'error');
-            }
-        }
-
-        async function stopSilentMediaRecording(autoSave, activeMode) {
-            const recorder = mediaRecorder;
-            const stream = mediaStream;
-            mediaRecorder = null;
-            mediaStream = null;
-
-            const box = document.getElementById(`transcript-box-${activeMode}`);
-
-            const recordedBlob = await new Promise((resolve) => {
-                if (!recorder) {
-                    resolve(null);
-                    return;
-                }
-                const mimeType = recorder.mimeType || 'audio/webm';
-                if (recorder.state === 'inactive') {
-                    resolve(new Blob(audioChunks, { type: mimeType }));
-                    return;
-                }
-                recorder.onstop = () => {
-                    resolve(new Blob(audioChunks, { type: mimeType }));
-                };
-                try {
-                    recorder.stop();
-                } catch (e) {
-                    resolve(new Blob(audioChunks, { type: mimeType }));
-                }
-            });
-
-            if (stream) {
-                stream.getTracks().forEach(track => track.stop());
-            }
-
-            if (!autoSave || !recordedBlob || recordedBlob.size < 300) {
-                audioChunks = [];
-                if (box) {
-                    box.readOnly = false;
-                    box.placeholder = DEFAULT_PLACEHOLDERS[activeMode];
-                }
+        async function syncWithDrive(showFeedback = false) {
+            updateEngineSubtitle();
+            const { url, token } = getDriveConfig();
+            if (!url || !token) {
+                if (showFeedback) showToast('Bitte zuerst Drive-URL & Token unter „Drive & Ton“ eintragen.', 'info');
                 return;
             }
 
-            const apiKey = getGeminiKey();
-            if (!apiKey) {
-                audioChunks = [];
-                if (box) {
-                    box.readOnly = false;
-                    box.placeholder = DEFAULT_PLACEHOLDERS[activeMode];
-                }
-                showToast('Kein API-Key gefunden.', 'error');
-                return;
-            }
-
-            isTranscribing = true;
-            setTranscribingUI(activeMode, true);
-            if (box) {
-                box.placeholder = '⏳ Wandle deine Aufnahme lautlos in Text um...';
-            }
+            const syncIcon = document.getElementById('sync-icon');
+            if (syncIcon) syncIcon.classList.add('fa-spin');
 
             try {
-                const base64Audio = await blobToBase64(recordedBlob);
-                const cleanMime = (recordedBlob.type || 'audio/webm').split(';')[0] || 'audio/webm';
-
-                const candidateModels = [
-                    'gemini-3.5-flash-lite',
-                    'gemini-flash-lite-latest',
-                    'gemini-flash-latest'
-                ];
-
-                const requestBody = JSON.stringify({
-                    contents: [{
-                        parts: [
-                            {
-                                text: 'Du bist ein präzises deutsches Diktier-System. Transkribiere die Sprachaufnahme exakt auf Deutsch mit sinnvoller Groß-/Kleinschreibung und natürlicher Zeichensetzung. Nutze den Satzzusammenhang, um ähnlich klingende deutsche Wörter richtig zu erkennen, ohne Inhalte hinzuzufügen oder wegzulassen. Gib ausschließlich den transkribierten Text zurück – ohne Einleitung oder Anführungszeichen. Falls überhaupt keine Sprache hörbar ist, antworte exakt mit LEER.'
-                            },
-                            {
-                                inline_data: {
-                                    mime_type: cleanMime,
-                                    data: base64Audio
-                                }
-                            }
-                        ]
-                    }],
-                    generationConfig: {
-                        temperature: 0.0
-                    }
+                const sep = url.includes('?') ? '&' : '?';
+                const resp = await fetch(`${url}${sep}token=${encodeURIComponent(token)}`, {
+                    method: 'GET',
+                    redirect: 'follow'
                 });
-
-                let data = null;
-                let lastErrorMsg = 'Gemini-Transkription fehlgeschlagen';
-
-                for (const modelName of candidateModels) {
-                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: requestBody
-                    });
-
-                    const json = await resp.json();
-                    if (resp.ok && !json.error) {
-                        data = json;
-                        break;
-                    }
-
-                    lastErrorMsg = json?.error?.message || lastErrorMsg;
-                    // Nur bei Modell-Verfügbarkeitsfehlern das nächste Fallback-Modell testen
-                    const isModelError = resp.status === 404 || /model|available|deprecated|not found/i.test(lastErrorMsg);
-                    if (!isModelError) {
-                        break;
-                    }
-                }
-
-                if (!data) {
-                    throw new Error(lastErrorMsg);
-                }
-
-                const rawText = (data?.candidates?.[0]?.content?.parts || [])
-                    .map(p => p.text || '')
-                    .join(' ')
-                    .trim();
-
-                if (!rawText || rawText === 'LEER') {
-                    if (box) box.value = preTypedText;
-                    showToast('Keine verständliche Sprache erkannt.', 'info');
+                const data = await resp.json();
+                if (data && data.status === 'ok' && Array.isArray(data.notes)) {
+                    notes = data.notes;
+                    saveLocalNotes();
+                    renderAllNotes();
+                    if (showFeedback) showToast('Mit Google Drive synchronisiert!', 'success');
                 } else {
-                    const combinedText = joinClean(preTypedText, rawText);
-                    preTypedText = '';
-                    if (box) box.value = '';
-                    await saveNote(combinedText, activeMode);
+                    if (showFeedback) showToast('Drive-Antwort: ' + ((data && data.message) || 'Unbekannter Fehler'), 'error');
                 }
             } catch (err) {
-                if (box) box.value = preTypedText;
-                showToast(`Transkriptions-Fehler: ${err.message || 'Bitte API-Key prüfen'}`, 'error');
+                if (showFeedback) showToast('Google Drive gerade nicht erreichbar.', 'error');
             } finally {
-                audioChunks = [];
-                isTranscribing = false;
-                setTranscribingUI(activeMode, false);
-                if (box) {
-                    box.readOnly = false;
-                    box.placeholder = DEFAULT_PLACEHOLDERS[activeMode];
+                if (syncIcon) syncIcon.classList.remove('fa-spin');
+            }
+        }
+
+        function formatTimestamp() {
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} • ${pad(now.getHours())}:${pad(now.getMinutes())} Uhr`;
+        }
+
+        async function saveNote(text, mode) {
+            const cleanText = String(text || '').trim();
+            if (!cleanText) return;
+
+            const category = modeToCategory(mode);
+            const newNote = {
+                id: String(Date.now()),
+                timestamp: formatTimestamp(),
+                text: cleanText,
+                category: category
+            };
+
+            notes.unshift(newNote);
+            saveLocalNotes();
+            renderAllNotes();
+
+            const { url, token } = getDriveConfig();
+            if (!url || !token) {
+                showToast('Lokal gespeichert (' + category + ')', 'success');
+                return;
+            }
+
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        token: token,
+                        action: 'add',
+                        id: newNote.id,
+                        timestamp: newNote.timestamp,
+                        text: newNote.text,
+                        category: newNote.category
+                    })
+                });
+                const data = await resp.json();
+                if (data && data.status === 'ok') {
+                    showToast('In Google Drive gespeichert (' + category + ')!', 'success');
+                } else {
+                    showToast('Lokal gespeichert (Drive meldet: ' + ((data && data.message) || 'Fehler') + ')', 'error');
                 }
+            } catch (err) {
+                showToast('Lokal gespeichert (Drive offline)', 'info');
             }
         }
 
-        function clearManualText(mode) {
-            if (isRecording || isTranscribing) return;
-            const box = document.getElementById(`transcript-box-${mode}`);
-            if (box) {
-                box.value = '';
-                box.focus();
+        async function deleteNote(noteId) {
+            const targetId = String(noteId);
+            notes = notes.filter(n => String(n.id) !== targetId);
+            saveLocalNotes();
+            renderAllNotes();
+            showToast('Gedanke gelöscht', 'info');
+
+            const { url, token } = getDriveConfig();
+            if (!url || !token) return;
+
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        token: token,
+                        action: 'delete',
+                        id: targetId
+                    })
+                });
+            } catch (err) {}
+        }
+
+        function copyTextToClipboard(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (e) {}
+            document.body.removeChild(ta);
+
+            if (copied) {
+                showToast(successMsg || 'In Zwischenablage kopiert!', 'success');
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(successMsg || 'In Zwischenablage kopiert!', 'success'))
+                    .catch(() => showToast('Kopieren fehlgeschlagen', 'error'));
             }
         }
 
-        async function saveManualText(mode) {
-            if (isTranscribing) return;
-            if (isRecording) {
-                stopRecording(true);
+        function copySingleNote(noteId) {
+            const found = notes.find(n => String(n.id) === String(noteId));
+            if (found) copyTextToClipboard(found.text, 'Gedanke kopiert!');
+        }
+
+        function copyAllNotes(mode) {
+            const list = notes.filter(n => noteMatchesMode(n, mode));
+            if (!list.length) {
+                showToast('Keine Einträge zum Kopieren vorhanden.', 'info');
                 return;
             }
-            const targetMode = mode || currentMode;
-            const box = document.getElementById(`transcript-box-${targetMode}`);
-            const text = box ? box.value.trim() : '';
-            if (!text) {
-                showToast('Bitte erst einen Gedanken eingeben oder einsprechen.', 'info');
-                if (box) box.focus();
-                return;
-            }
-            box.blur();
-            await saveNote(text, targetMode);
+            const combined = list.map(n => `[${n.timestamp}]\n${n.text}`).join('\n\n---\n\n');
+            copyTextToClipboard(combined, `${list.length} Einträge kopiert!`);
         }
 
+        function renderAllNotes() {
+            MODES.forEach(mode => {
+                const listEl = document.getElementById(`notes-list-${mode}`);
+                const emptyEl = document.getElementById(`empty-state-${mode}`);
+                const countEl = document.getElementById(`note-count-${mode}`);
+                if (!listEl || !emptyEl || !countEl) return;
+
+                const filtered = notes.filter(n => noteMatchesMode(n, mode));
+                countEl.textContent = String(filtered.length);
+
+                if (filtered.length === 0) {
+                    emptyEl.classList.remove('hidden');
+                    listEl.innerHTML = '';
+                    return;
+                }
+
+                emptyEl.classList.add('hidden');
+                const cardClass = mode === 'Arbeit' ? 'card-arbeit' : (mode === 'Nerdy' ? 'card-nerdy' : 'card-privat');
+                const timeClass = mode === 'Arbeit' ? 'text-emerald-300' : (mode === 'Nerdy' ? 'text-[#e6c294]' : 'text-indigo-300');
+                const textClass = mode === 'Nerdy' ? 'text-[#fdf6ec]' : 'text-slate-100';
+
+                listEl.innerHTML = filtered.map(note => {
+                    const safeId = escapeHTML(note.id);
+                    return `
+                        <article class="${cardClass} rounded-2xl p-4 shadow-md transition-all">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-xs font-semibold ${timeClass} flex items-center gap-1.5">
+                                    <i class="fa-regular fa-clock"></i> ${escapeHTML(note.timestamp)}
+                                </span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="copySingleNote('${safeId}')" class="text-slate-400 hover:text-white w-8 h-8 rounded-lg hover:bg-white/5 flex items-center justify-center transition-colors" title="Kopieren">
+                                        <i class="fa-regular fa-copy text-xs"></i>
+                                    </button>
+                                    <button type="button" onclick="deleteNote('${safeId}')" class="text-slate-400 hover:text-rose-400 w-8 h-8 rounded-lg hover:bg-rose-500/10 flex items-center justify-center transition-colors" title="Löschen">
+                                        <i class="fa-regular fa-trash-can text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="${textClass} text-sm sm:text-base leading-relaxed whitespace-pre-wrap break-words">${escapeHTML(note.text)}</p>
+                        </article>
+                    `;
+                }).join('');
+            });
+        }
+
+        // ==========================================
+        // MANUELLE TEXTEINGABE
+        // ==========================================
         function handleTextareaKeydown(event, mode) {
             if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
                 event.preventDefault();
@@ -1347,372 +1192,473 @@
             }
         }
 
-        function toggleRecording(mode) {
-            if (isTranscribing) return;
-            if (isRecording) {
-                stopRecording(true);
+        function clearManualText(mode) {
+            const box = document.getElementById(`transcript-box-${mode}`);
+            if (box) box.value = '';
+            finalTranscriptSegments = [];
+            interimTranscriptText = '';
+            preExistingText = '';
+        }
+
+        async function saveManualText(mode) {
+            if (isRecording && recordingMode === mode) {
+                stopActiveRecording();
+                return;
+            }
+            const box = document.getElementById(`transcript-box-${mode}`);
+            if (!box) return;
+            const text = box.value.trim();
+            if (!text) {
+                showToast('Bitte zuerst einen Text eingeben oder einsprechen.', 'info');
+                box.focus();
+                return;
+            }
+            box.value = '';
+            await saveNote(text, mode);
+        }
+
+        // ==========================================
+        // WELLENFORM-ANIMATION (LIVE-MIKROFON & FALLBACK)
+        // ==========================================
+        function resizeWaveformCanvas(mode) {
+            const canvas = document.getElementById(`waveform-canvas-${mode}`);
+            if (!canvas) return;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = Math.max(200, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(40, Math.floor(rect.height * dpr));
+        }
+
+        function getWaveColor(mode) {
+            if (mode === 'Arbeit') return '#10b981';
+            if (mode === 'Nerdy') return '#c88d48';
+            return '#818cf8';
+        }
+
+        function startWaveform(mode, analyser = null) {
+            stopWaveform();
+            const wrapper = document.getElementById(`waveform-wrapper-${mode}`);
+            const canvas = document.getElementById(`waveform-canvas-${mode}`);
+            if (!wrapper || !canvas) return;
+
+            wrapper.classList.remove('hidden');
+            resizeWaveformCanvas(mode);
+
+            const ctx = canvas.getContext('2d');
+            const color = getWaveColor(mode);
+            const dataArray = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+            let phase = 0;
+
+            function draw() {
+                if (!isRecording) return;
+                waveformAnimId = requestAnimationFrame(draw);
+
+                const w = canvas.width;
+                const h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+
+                const barCount = 34;
+                const gap = Math.max(3, Math.floor(w * 0.008));
+                const barWidth = Math.max(3, (w - gap * (barCount - 1)) / barCount);
+                ctx.fillStyle = color;
+
+                if (analyser && dataArray) {
+                    analyser.getByteFrequencyData(dataArray);
+                }
+                phase += 0.11;
+
+                for (let i = 0; i < barCount; i++) {
+                    let norm = 0.15;
+                    if (analyser && dataArray) {
+                        const bin = Math.min(dataArray.length - 1, Math.floor((i / barCount) * (dataArray.length * 0.55)) + 2);
+                        norm = Math.max(0.1, (dataArray[bin] / 255) * 1.15);
+                    } else {
+                        const centerWeight = 1 - Math.abs((i - barCount / 2) / (barCount / 2)) * 0.55;
+                        norm = (0.25 + 0.55 * Math.abs(Math.sin(phase + i * 0.36)) * Math.abs(Math.cos(phase * 0.6 - i * 0.18))) * centerWeight;
+                    }
+
+                    const barHeight = Math.min(h * 0.9, Math.max(6, norm * h * 0.88));
+                    const x = i * (barWidth + gap);
+                    const y = (h - barHeight) / 2;
+
+                    ctx.beginPath();
+                    if (ctx.roundRect) {
+                        ctx.roundRect(x, y, barWidth, barHeight, barWidth / 2);
+                    } else {
+                        ctx.rect(x, y, barWidth, barHeight);
+                    }
+                    ctx.fill();
+                }
+            }
+
+            draw();
+        }
+
+        function stopWaveform() {
+            if (waveformAnimId) {
+                cancelAnimationFrame(waveformAnimId);
+                waveformAnimId = null;
+            }
+            MODES.forEach(m => {
+                const wrapper = document.getElementById(`waveform-wrapper-${m}`);
+                if (wrapper) wrapper.classList.add('hidden');
+            });
+        }
+
+        // ==========================================
+        // AUFNAHME-UI & SPRACHERKENNUNG (LAUTLOS + BROWSER)
+        // ==========================================
+        function setRecordingUI(mode, active, customStatus = '') {
+            const dot = document.getElementById(`status-dot-${mode}`);
+            const statusText = document.getElementById(`status-text-${mode}`);
+            const pulse = document.getElementById(`pulse-ring-${mode}`);
+            const icon = document.getElementById(`record-icon-${mode}`);
+            const label = document.getElementById(`record-label-${mode}`);
+
+            if (active) {
+                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                if (statusText) {
+                    statusText.textContent = customStatus || 'Aufnahme läuft – sprich frei los...';
+                    statusText.className = 'text-xs font-bold uppercase tracking-wider text-rose-400';
+                }
+                if (pulse) pulse.classList.remove('hidden');
+                if (icon) icon.className = 'fa-solid fa-stop text-3xl sm:text-4xl mb-1';
+                if (label) label.textContent = 'Stopp';
             } else {
-                startRecording(mode || currentMode);
+                const defaultDot = mode === 'Nerdy' ? 'bg-[#8a7256]' : 'bg-slate-500';
+                const defaultTextCls = mode === 'Nerdy' ? 'text-[#b89f80]' : 'text-slate-400';
+                if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${defaultDot} transition-colors`;
+                if (statusText) {
+                    statusText.textContent = customStatus || 'Bereit zum Einsprechen';
+                    statusText.className = `text-xs font-bold uppercase tracking-wider ${defaultTextCls}`;
+                }
+                if (pulse) pulse.classList.add('hidden');
+                if (icon) icon.className = 'fa-solid fa-microphone text-3xl sm:text-4xl mb-1';
+                if (label) label.textContent = 'Start';
             }
         }
 
-        function startRecording(mode) {
-            recordingMode = mode;
-            if (currentMode !== mode) {
-                setMode(mode);
+        function toggleRecording(mode) {
+            if (isRecording) {
+                const prevMode = recordingMode;
+                stopActiveRecording();
+                if (prevMode !== mode) {
+                    setTimeout(() => startRecordingForMode(mode), 250);
+                }
+                return;
             }
+            startRecordingForMode(mode);
+        }
 
-            // Falls Gemini-Key hinterlegt ist: 100 % lautlose MediaRecorder-Aufnahme ohne Android-Systemtöne nutzen
-            if (getGeminiKey() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                startSilentMediaRecording(recordingMode);
+        function startRecordingForMode(mode) {
+            const { geminiKey } = getDriveConfig();
+            if (geminiKey) {
+                startSilentMediaRecording(mode, geminiKey);
+            } else {
+                startBrowserSpeechRecognition(mode);
+            }
+        }
+
+        function stopActiveRecording() {
+            manualStopRequested = true;
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                try { mediaRecorder.stop(); } catch (e) {}
+            }
+            if (recognition) {
+                try { recognition.stop(); } catch (e) {}
+            }
+        }
+
+        function cleanupAudioStream() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(t => t.stop());
+                mediaStream = null;
+            }
+            if (audioContext) {
+                try { audioContext.close(); } catch (e) {}
+                audioContext = null;
+            }
+            analyserNode = null;
+        }
+
+        // --- 1. Lautloser Modus über MediaRecorder + Gemini ---
+        async function startSilentMediaRecording(mode, geminiKey) {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('Mikrofon wird von diesem Browser nicht unterstützt.', 'error');
                 return;
             }
 
-            recognition = createSpeechRecognition();
-            if (!recognition) return;
+            try {
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: false,
+                            noiseSuppression: true,
+                            autoGainControl: true,
+                            channelCount: 1,
+                            sampleRate: 48000
+                        }
+                    });
+                } catch (e) {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                }
 
-            const box = document.getElementById(`transcript-box-${recordingMode}`);
-            committedText = box ? box.value.trim() : '';
-            currentUtterance = '';
-            if (box) box.readOnly = true;
+                audioChunks = [];
+                recordingMode = mode;
+                isRecording = true;
+                manualStopRequested = false;
 
+                // Live-Analyser für echte Stimm-Wellenform
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    audioContext = new AudioCtx();
+                    const source = audioContext.createMediaStreamSource(mediaStream);
+                    analyserNode = audioContext.createAnalyser();
+                    analyserNode.fftSize = 128;
+                    source.connect(analyserNode);
+                } catch (e) {
+                    analyserNode = null;
+                }
+
+                const mimeCandidates = [
+                    'audio/webm;codecs=opus',
+                    'audio/webm',
+                    'audio/mp4',
+                    'audio/ogg;codecs=opus'
+                ];
+                let chosenMime = '';
+                if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+                    chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+                }
+
+                const recOptions = chosenMime
+                    ? { mimeType: chosenMime, audioBitsPerSecond: 128000 }
+                    : { audioBitsPerSecond: 128000 };
+                mediaRecorder = new MediaRecorder(mediaStream, recOptions);
+
+                mediaRecorder.ondataavailable = (ev) => {
+                    if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const finishedMode = recordingMode || mode;
+                    isRecording = false;
+                    stopWaveform();
+                    cleanupAudioStream();
+
+                    if (!audioChunks.length) {
+                        setRecordingUI(finishedMode, false);
+                        return;
+                    }
+
+                    setRecordingUI(finishedMode, false, 'KI transkribiert Aufnahme...');
+                    const mimeType = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || 'audio/webm';
+                    const blob = new Blob(audioChunks, { type: mimeType });
+                    audioChunks = [];
+
+                    try {
+                        const transcript = await transcribeWithGemini(blob, mimeType, geminiKey);
+                        const box = document.getElementById(`transcript-box-${finishedMode}`);
+                        const existing = box ? box.value.trim() : '';
+                        const combined = [existing, transcript].filter(Boolean).join(' ').trim();
+
+                        if (combined) {
+                            if (box) box.value = '';
+                            await saveNote(combined, finishedMode);
+                        } else {
+                            showToast('Keine gesprochene Sprache erkannt.', 'info');
+                        }
+                    } catch (err) {
+                        showToast('Transkriptions-Fehler: ' + (err.message || err), 'error');
+                    } finally {
+                        setRecordingUI(finishedMode, false);
+                    }
+                };
+
+                mediaRecorder.start(250);
+                setRecordingUI(mode, true, 'Lautlose Aufnahme läuft...');
+                startWaveform(mode, analyserNode);
+            } catch (err) {
+                isRecording = false;
+                cleanupAudioStream();
+                setRecordingUI(mode, false);
+                showToast('Mikrofon-Zugriff verweigert oder blockiert.', 'error');
+            }
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const res = String(reader.result || '');
+                    const commaIdx = res.indexOf(',');
+                    resolve(commaIdx >= 0 ? res.slice(commaIdx + 1) : res);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function transcribeWithGemini(blob, mimeType, apiKey) {
+            const base64Audio = await blobToBase64(blob);
+            const cleanMime = (mimeType || 'audio/webm').split(';')[0].trim();
+            const models = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        {
+                            text: 'Transkribiere diese deutsche Sprachnotiz wortgetreu, präzise und mit natürlicher deutscher Zeichensetzung sowie Groß-/Kleinschreibung. Gib ausschließlich den gesprochenen Text zurück, ohne Einleitung, ohne Anführungszeichen und ohne Kommentare. Falls absolut nichts gesprochen wurde, gib einen leeren String zurück.'
+                        },
+                        {
+                            inline_data: {
+                                mime_type: cleanMime,
+                                data: base64Audio
+                            }
+                        }
+                    ]
+                }],
+                generationConfig: {
+                    temperature: 0.1
+                }
+            };
+
+            let lastError = 'Unbekannter API-Fehler';
+            for (const model of models) {
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const resp = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    const parts = data?.candidates?.[0]?.content?.parts || [];
+                    return parts.map(p => p.text || '').join('').trim();
+                }
+                lastError = data?.error?.message || `HTTP ${resp.status}`;
+                if (!/not found|no longer available|deprecated/i.test(lastError)) {
+                    break;
+                }
+            }
+            throw new Error(lastError);
+        }
+
+        // --- 2. Standard-Browser-Spracherkennung (Fallback ohne API-Key) ---
+        function startBrowserSpeechRecognition(mode) {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                showToast('Bitte unter „Drive & Ton“ einen Gemini-Key für die Sprachaufnahme eintragen.', 'error');
+                return;
+            }
+
+            const box = document.getElementById(`transcript-box-${mode}`);
+            preExistingText = box ? box.value.trim() : '';
+            finalTranscriptSegments = [];
+            interimTranscriptText = '';
+            manualStopRequested = false;
+            recordingMode = mode;
             isRecording = true;
-            updateRecordButtonUI(recordingMode, true);
-            startWaveform(recordingMode, null);
+
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            recognition = new SpeechRec();
+            recognition.lang = 'de-DE';
+            recognition.interimResults = true;
+            recognition.continuous = !isMobile;
+
+            recognition.onresult = (event) => {
+                let latestInterim = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const chunk = event.results[i][0].transcript.trim();
+                    if (!chunk) continue;
+                    if (event.results[i].isFinal) {
+                        const prev = finalTranscriptSegments[finalTranscriptSegments.length - 1] || '';
+                        if (chunk !== prev && !prev.endsWith(chunk)) {
+                            if (prev && chunk.startsWith(prev)) {
+                                finalTranscriptSegments[finalTranscriptSegments.length - 1] = chunk;
+                            } else {
+                                finalTranscriptSegments.push(chunk);
+                            }
+                        }
+                    } else {
+                        latestInterim = chunk;
+                    }
+                }
+                interimTranscriptText = latestInterim;
+                if (box) {
+                    box.value = [preExistingText, finalTranscriptSegments.join(' '), interimTranscriptText]
+                        .filter(Boolean).join(' ').trim();
+                }
+            };
+
+            recognition.onerror = (e) => {
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                    manualStopRequested = true;
+                    showToast('Mikrofon-Berechtigung wurde verweigert.', 'error');
+                }
+            };
+
+            recognition.onend = async () => {
+                if (!manualStopRequested && isRecording) {
+                    try {
+                        recognition.start();
+                        return;
+                    } catch (e) {}
+                }
+
+                const finishedMode = recordingMode || mode;
+                isRecording = false;
+                recognition = null;
+                stopWaveform();
+                setRecordingUI(finishedMode, false);
+
+                const currentBox = document.getElementById(`transcript-box-${finishedMode}`);
+                const finalText = currentBox ? currentBox.value.trim() : '';
+                if (finalText) {
+                    if (currentBox) currentBox.value = '';
+                    await saveNote(finalText, finishedMode);
+                }
+            };
 
             try {
                 recognition.start();
-            } catch (e) {}
-        }
-
-        function stopRecording(autoSave) {
-            const activeMode = recordingMode;
-            isRecording = false;
-            clearTimeout(restartTimer);
-            stopWaveform(activeMode);
-            updateRecordButtonUI(activeMode, false);
-
-            // Fall 1: Lautlos-Modus (MediaRecorder) beenden & transkribieren
-            if (mediaRecorder || mediaStream) {
-                stopSilentMediaRecording(autoSave, activeMode);
-                return;
-            }
-
-            // Fall 2: Browser-Spracherkennung sofort entkoppeln (verhindert verspätetes Doppelspeichern!)
-            const finalText = joinClean(committedText, currentUtterance);
-            committedText = '';
-            currentUtterance = '';
-
-            if (recognition) {
-                recognition.onresult = null;
-                recognition.onend = null;
-                recognition.onerror = null;
-                try { recognition.stop(); } catch (e) {}
-                recognition = null;
-            }
-
-            const box = document.getElementById(`transcript-box-${activeMode}`);
-            if (box) {
-                box.readOnly = false;
-                box.value = '';
-            }
-
-            if (autoSave && finalText.length > 0) {
-                saveNote(finalText, activeMode);
-            }
-        }
-
-        function updateRecordButtonUI(mode, recording) {
-            const btn = document.getElementById(`btn-record-${mode}`);
-            const icon = document.getElementById(`record-icon-${mode}`);
-            const label = document.getElementById(`record-label-${mode}`);
-            const pulse = document.getElementById(`pulse-ring-${mode}`);
-            const dot = document.getElementById(`status-dot-${mode}`);
-            const status = document.getElementById(`status-text-${mode}`);
-            const isNerdy = mode === 'Nerdy';
-            const borderCol = isNerdy ? 'border-[#211a12]' : (mode === 'Arbeit' ? 'border-[#0c1d1a]' : 'border-[#111827]');
-            const gradCls = isNerdy ? 'btn-grad-nerdy' : (mode === 'Arbeit' ? 'btn-grad-arbeit' : 'btn-grad-privat');
-            const idleDotCls = isNerdy ? 'w-2.5 h-2.5 rounded-full bg-[#8a7256]' : 'w-2.5 h-2.5 rounded-full bg-slate-500';
-            const idleTextCls = isNerdy
-                ? 'text-xs font-bold uppercase tracking-wider text-[#b89f80]'
-                : 'text-xs font-bold uppercase tracking-wider text-slate-400';
-
-            if (recording) {
-                btn.className = `relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-rose-600 to-orange-500 text-white shadow-2xl shadow-rose-600/50 flex flex-col items-center justify-center scale-105 border-4 ${borderCol} transition-all`;
-                icon.className = 'fa-solid fa-stop text-3xl sm:text-4xl mb-1';
-                label.textContent = 'Stopp';
-                pulse.classList.remove('hidden');
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
-                status.textContent = 'Aufnahme läuft...';
-                status.className = 'text-xs font-bold uppercase tracking-wider text-rose-400';
-            } else {
-                btn.className = `relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full ${gradCls} text-white flex flex-col items-center justify-center active:scale-95 border-4 ${borderCol} transition-all`;
-                icon.className = 'fa-solid fa-microphone text-3xl sm:text-4xl mb-1';
-                label.textContent = 'Start';
-                pulse.classList.add('hidden');
-                dot.className = idleDotCls;
-                status.textContent = 'Bereit zum Einsprechen';
-                status.className = idleTextCls;
-            }
-        }
-
-        // ==========================================
-        // GOOGLE DRIVE APPS SCRIPT SYNC
-        // ==========================================
-        function getDriveConfig() {
-            const url = (localStorage.getItem(STORAGE_URL_KEY) || '').trim();
-            const token = (localStorage.getItem(STORAGE_TOKEN_KEY) || '').trim();
-            return url && token ? { url, token } : null;
-        }
-
-        function updateSyncBadge(status) {
-            const badge = document.getElementById('sync-badge');
-            if (!badge) return;
-            if (status === 'live') {
-                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Live';
-            } else if (status === 'loading') {
-                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 flex items-center gap-1 whitespace-nowrap';
-                badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[8px]"></i> Sync...';
-            } else {
-                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal';
-            }
-        }
-
-        function loadLocalNotes() {
-            try {
-                const raw = localStorage.getItem(STORAGE_NOTES_KEY);
-                notes = raw ? JSON.parse(raw) : [];
-            } catch (e) {
-                notes = [];
-            }
-            renderNotes();
-        }
-
-        function saveLocalNotes() {
-            try {
-                localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(notes));
-            } catch (e) {}
-        }
-
-        async function syncWithDrive(showMsg = false) {
-            const cfg = getDriveConfig();
-            if (!cfg) {
-                updateSyncBadge('local');
-                if (showMsg) openSettingsModal();
-                return;
-            }
-
-            const icon = document.getElementById('sync-icon');
-            if (icon) icon.classList.add('fa-spin');
-            updateSyncBadge('loading');
-
-            try {
-                const sep = cfg.url.includes('?') ? '&' : '?';
-                const resp = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}`);
-                const data = await resp.json();
-                if (data.status === 'ok' && Array.isArray(data.notes)) {
-                    notes = data.notes;
-                    saveLocalNotes();
-                    renderNotes();
-                    updateSyncBadge('live');
-                    if (showMsg) showToast('Mit Google Drive synchronisiert!', 'success');
-                } else {
-                    updateSyncBadge('local');
-                    if (showMsg) showToast(data.message || 'Drive-Antwort ungültig', 'error');
-                }
+                setRecordingUI(mode, true);
+                startWaveform(mode, null);
             } catch (err) {
-                updateSyncBadge('local');
-                if (showMsg) showToast('Google Drive gerade nicht erreichbar.', 'error');
-            } finally {
-                if (icon) icon.classList.remove('fa-spin');
+                isRecording = false;
+                setRecordingUI(mode, false);
+                showToast('Spracherkennung konnte nicht gestartet werden.', 'error');
             }
         }
 
         // ==========================================
-        // NOTIZEN AUTOMATISCH SPEICHERN, LÖSCHEN & ANZEIGEN
+        // EINSTELLUNGEN (GOOGLE DRIVE & GEMINI KEY)
         // ==========================================
-        async function saveNote(text, categoryMode) {
-            const cleanText = (text || '').trim();
-            if (!cleanText) return;
+        function updateGeminiKeyStatusUI() {
+            const statusEl = document.getElementById('gemini-key-status');
+            const key = getStoredItem(STORAGE_KEYS.GEMINI_KEY);
+            if (!statusEl) return;
 
-            const targetMode = normalizeCategory(categoryMode || currentMode);
-            const sheetCategory = getSheetCategoryValue(targetMode);
-            const displayLabel = getCategoryDisplayLabel(targetMode);
-            const box = document.getElementById(`transcript-box-${targetMode}`);
-            if (box) box.value = '';
-
-            const now = new Date();
-            const newNote = {
-                id: Date.now().toString(),
-                timestamp: now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
-                           ' • ' +
-                           now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr',
-                text: cleanText,
-                category: sheetCategory
-            };
-
-            notes.unshift(newNote);
-            saveLocalNotes();
-            renderNotes();
-
-            const cfg = getDriveConfig();
-            if (cfg) {
-                try {
-                    const resp = await fetch(cfg.url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({
-                            token: cfg.token,
-                            action: 'add',
-                            id: newNote.id,
-                            timestamp: newNote.timestamp,
-                            text: newNote.text,
-                            category: newNote.category
-                        })
-                    });
-                    const data = await resp.json();
-                    if (data.status === 'ok') {
-                        updateSyncBadge('live');
-                        showToast(`Gespeichert (${displayLabel})`, 'success');
-                        return;
-                    }
-                } catch (err) {
-                    updateSyncBadge('local');
-                }
+            if (key && key.length >= 12) {
+                const masked = key.slice(0, 6) + '…' + key.slice(-4);
+                statusEl.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                statusEl.textContent = `✓ Gespeichert (${masked}) – Lautlos-Modus aktiv`;
+            } else {
+                statusEl.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-white/5 text-slate-400 border border-white/10';
+                statusEl.textContent = 'Kein API-Key gespeichert (Standard-Spracherkennung aktiv)';
             }
-            showToast(`Lokal gespeichert (${displayLabel})`, 'success');
         }
 
-        async function deleteNote(id) {
-            notes = notes.filter(n => String(n.id) !== String(id));
-            saveLocalNotes();
-            renderNotes();
-
-            const cfg = getDriveConfig();
-            if (cfg) {
-                try {
-                    await fetch(cfg.url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({
-                            token: cfg.token,
-                            action: 'delete',
-                            id: String(id)
-                        })
-                    });
-                } catch (e) {}
-            }
-            showToast('Notiz gelöscht', 'info');
-        }
-
-        function copySingleNote(id) {
-            const note = notes.find(n => String(n.id) === String(id));
-            if (!note) return;
-            copyToClipboard(note.text);
-            showToast('Notiz kopiert!', 'success');
-        }
-
-        function copyAllNotes(mode) {
-            const targetMode = normalizeCategory(mode || currentMode);
-            const filtered = notes.filter(n => normalizeCategory(n.category) === targetMode);
-            if (filtered.length === 0) {
-                showToast('Keine Notizen in diesem Bereich.', 'info');
-                return;
-            }
-            const label = getCategoryDisplayLabel(targetMode);
-            const allText = filtered.map(n => `[${n.timestamp} • ${label}]\n${n.text}`).join('\n\n---\n\n');
-            copyToClipboard(allText);
-            showToast('Alle Notizen kopiert!', 'success');
-        }
-
-        function copyToClipboard(text) {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).catch(() => {});
-                return;
-            }
-            const el = document.createElement('textarea');
-            el.value = text;
-            document.body.appendChild(el);
-            el.select();
-            document.execCommand('copy');
-            document.body.removeChild(el);
-        }
-
-        function renderNotesForMode(mode) {
-            const list = document.getElementById(`notes-list-${mode}`);
-            const empty = document.getElementById(`empty-state-${mode}`);
-            const count = document.getElementById(`note-count-${mode}`);
-            if (!list || !empty || !count) return;
-
-            const isBiz = mode === 'Arbeit';
-            const isNerdy = mode === 'Nerdy';
-            const filtered = notes.filter(n => normalizeCategory(n.category) === mode);
-            count.textContent = filtered.length;
-
-            if (filtered.length === 0) {
-                list.innerHTML = '';
-                empty.classList.remove('hidden');
-                return;
-            }
-
-            empty.classList.add('hidden');
-            const cardCls = isNerdy
-                ? 'card-nerdy border-l-4 border-l-[#c88d48]'
-                : (isBiz ? 'card-arbeit border-l-4 border-l-emerald-500' : 'card-privat border-l-4 border-l-indigo-500');
-            const timeCls = isNerdy ? 'text-[#e6c294]' : (isBiz ? 'text-emerald-300' : 'text-indigo-300');
-            const badgeClass = isNerdy
-                ? 'bg-[#c88d48]/15 text-[#e6c294] border-[#c88d48]/40'
-                : (isBiz ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35');
-            const badgeLabel = getCategoryDisplayLabel(mode);
-            const textCls = isNerdy ? 'text-[#fdf6ec]' : 'text-slate-100';
-
-            list.innerHTML = filtered.map(note => `
-                <div class="${cardCls} rounded-2xl p-4 sm:p-5 shadow-md">
-                    <div class="flex items-center justify-between mb-2 gap-2">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-[11px] font-semibold ${timeCls}">
-                                <i class="fa-regular fa-clock mr-1"></i>${escapeHTML(note.timestamp)}
-                            </span>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">
-                                ${badgeLabel}
-                            </span>
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button onclick="copySingleNote('${escapeHTML(note.id)}')" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-colors" title="Kopieren">
-                                <i class="fa-regular fa-copy"></i>
-                            </button>
-                            <button onclick="deleteNote('${escapeHTML(note.id)}')" class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors" title="Löschen">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <p class="text-sm sm:text-base ${textCls} leading-relaxed whitespace-pre-line">${escapeHTML(note.text)}</p>
-                </div>
-            `).join('');
-        }
-
-        function renderNotes() {
-            renderNotesForMode('Privat');
-            renderNotesForMode('Arbeit');
-            renderNotesForMode('Nerdy');
-        }
-
-        // ==========================================
-        // EINSTELLUNGS-MODAL (GOOGLE DRIVE)
-        // ==========================================
         function openSettingsModal() {
-            let url = '';
-            let token = '';
-            try {
-                url = localStorage.getItem(STORAGE_URL_KEY) || '';
-                token = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
-            } catch (e) {}
+            const { url, token, geminiKey } = getDriveConfig();
+            const urlInput = document.getElementById('input-drive-url');
+            const tokenInput = document.getElementById('input-drive-token');
+            const keyInput = document.getElementById('input-gemini-key');
 
-            document.getElementById('input-drive-url').value = url;
-            document.getElementById('input-drive-token').value = token;
-            document.getElementById('input-gemini-key').value = getGeminiKey();
+            if (urlInput) urlInput.value = url;
+            if (tokenInput) tokenInput.value = token;
+            if (keyInput) keyInput.value = geminiKey;
+
             updateGeminiKeyStatusUI();
             document.getElementById('settings-modal').classList.remove('hidden');
         }
@@ -1735,118 +1681,140 @@
         }
 
         async function saveAndTestGeminiKey() {
-            const input = document.getElementById('input-gemini-key');
-            const btn = document.getElementById('btn-save-key');
-            const cleaned = cleanApiKey(input ? input.value : '');
-            if (input) input.value = cleaned;
+            const keyInput = document.getElementById('input-gemini-key');
+            const statusEl = document.getElementById('gemini-key-status');
+            if (!keyInput) return;
 
-            if (!cleaned) {
-                setStoredGeminiKey('');
-                showToast('API-Key entfernt.', 'info');
+            const cleanKey = keyInput.value.replace(/\s+/g, '').trim();
+            keyInput.value = cleanKey;
+
+            if (!cleanKey) {
+                removeStoredItem(STORAGE_KEYS.GEMINI_KEY);
+                updateGeminiKeyStatusUI();
+                updateEngineSubtitle();
+                showToast('Gemini API-Key entfernt.', 'info');
                 return;
             }
 
-            // Sofort lokal speichern, damit der Key auf jeden Fall übernommen ist
-            setStoredGeminiKey(cleaned);
+            setStoredItem(STORAGE_KEYS.GEMINI_KEY, cleanKey);
+            updateEngineSubtitle();
 
-            if (btn) {
-                btn.disabled = true;
-                btn.textContent = 'Prüfe...';
+            if (statusEl) {
+                statusEl.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-200 border border-indigo-500/30';
+                statusEl.textContent = 'Prüfe API-Key bei Google...';
             }
-            updateGeminiKeyStatusUI('Speichere & prüfe API-Key...', false);
 
             try {
-                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite?key=${encodeURIComponent(cleaned)}`);
-                const data = await resp.json();
-                if (!resp.ok || data.error) {
-                    updateGeminiKeyStatusUI(`Gespeichert, aber Google meldet: ${data?.error?.message || 'Ungültiger Key'}`, true);
-                    showToast('Key ist ungültig – bitte prüfen.', 'error');
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+                if (resp.ok) {
+                    const masked = cleanKey.slice(0, 6) + '…' + cleanKey.slice(-4);
+                    if (statusEl) {
+                        statusEl.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                        statusEl.textContent = `✓ Geprüft & gespeichert (${masked})`;
+                    }
+                    showToast('Lautlos-Modus aktiviert!', 'success');
                 } else {
-                    updateGeminiKeyStatusUI(`✓ Geprüft & gespeichert (${maskKeyPreview(cleaned)}) – Lautlos-Modus aktiv`, false);
-                    showToast('API-Key gespeichert & Lautlos-Modus aktiv!', 'success');
+                    if (statusEl) {
+                        statusEl.className = 'mt-2 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30';
+                        statusEl.textContent = 'Key gespeichert, aber von Google abgelehnt (bitte prüfen).';
+                    }
+                    showToast('API-Key ungültig – bitte prüfen.', 'error');
                 }
-            } catch (err) {
+            } catch (e) {
                 updateGeminiKeyStatusUI();
-                showToast('API-Key lokal gespeichert!', 'success');
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = 'Key übernehmen';
-                }
+                showToast('Key lokal gespeichert!', 'success');
             }
         }
 
         function saveDriveSettings() {
-            const url = document.getElementById('input-drive-url').value.trim();
-            const token = document.getElementById('input-drive-token').value.trim();
-            const geminiInput = document.getElementById('input-gemini-key');
-            const savedKey = setStoredGeminiKey(geminiInput ? geminiInput.value : '');
-            if (geminiInput) geminiInput.value = savedKey;
+            const url = (document.getElementById('input-drive-url')?.value || '').trim();
+            const token = (document.getElementById('input-drive-token')?.value || '').trim();
+            const geminiKey = (document.getElementById('input-gemini-key')?.value || '').replace(/\s+/g, '').trim();
+
+            if (url) setStoredItem(STORAGE_KEYS.DRIVE_URL, url);
+            else removeStoredItem(STORAGE_KEYS.DRIVE_URL);
+
+            if (token) setStoredItem(STORAGE_KEYS.DRIVE_TOKEN, token);
+            else removeStoredItem(STORAGE_KEYS.DRIVE_TOKEN);
+
+            if (geminiKey) setStoredItem(STORAGE_KEYS.GEMINI_KEY, geminiKey);
+            else removeStoredItem(STORAGE_KEYS.GEMINI_KEY);
+
+            updateGeminiKeyStatusUI();
+            updateEngineSubtitle();
+            closeSettingsModal();
+            showToast('Einstellungen gespeichert!', 'success');
 
             if (url && token) {
-                try {
-                    localStorage.setItem(STORAGE_URL_KEY, url);
-                    localStorage.setItem(STORAGE_TOKEN_KEY, token);
-                } catch (e) {}
-                closeSettingsModal();
-                if (savedKey) {
-                    showToast('Drive & Lautlos-Key gespeichert!', 'success');
-                }
-                syncWithDrive(!savedKey);
-            } else if (!url && !token) {
-                closeSettingsModal();
-                showToast(savedKey ? 'API-Key gespeichert – Lautlos-Modus aktiv!' : 'Einstellungen gespeichert.', 'success');
-            } else {
-                // Falls nur URL oder nur Token ausgefüllt ist: Key trotzdem behalten!
-                showToast(
-                    savedKey
-                        ? 'API-Key wurde gespeichert! (Für Drive bitte URL & Token gemeinsam ausfüllen)'
-                        : 'Für Google Drive bitte URL und Token gemeinsam ausfüllen.',
-                    savedKey ? 'success' : 'error'
-                );
+                syncWithDrive(true);
             }
         }
 
         function clearDriveSettings() {
-            try {
-                localStorage.removeItem(STORAGE_URL_KEY);
-                localStorage.removeItem(STORAGE_TOKEN_KEY);
-            } catch (e) {}
-            setStoredGeminiKey('');
-            updateSyncBadge('local');
-            closeSettingsModal();
-            showToast('Verbindungen getrennt.', 'info');
-        }
-
-        // ==========================================
-        // HILFSFUNKTIONEN
-        // ==========================================
-        let toastTimer = null;
-        function showToast(msg, type = 'info') {
-            const toast = document.getElementById('toast');
-            const icon = document.getElementById('toast-icon');
-            const text = document.getElementById('toast-msg');
-            if (!toast || !icon || !text) return;
-
-            text.textContent = msg;
-            if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
-            else if (type === 'error') icon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-lg';
-            else icon.className = 'fa-solid fa-circle-info theme-accent-text text-lg';
-
-            toast.classList.remove('opacity-0', '-translate-y-4');
-            toast.classList.add('opacity-100', 'translate-y-0');
-
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.remove('opacity-100', 'translate-y-0');
-                toast.classList.add('opacity-0', '-translate-y-4');
-            }, 2600);
+            removeStoredItem(STORAGE_KEYS.DRIVE_URL);
+            removeStoredItem(STORAGE_KEYS.DRIVE_TOKEN);
+            const urlInput = document.getElementById('input-drive-url');
+            const tokenInput = document.getElementById('input-drive-token');
+            if (urlInput) urlInput.value = '';
+            if (tokenInput) tokenInput.value = '';
+            updateEngineSubtitle();
+            showToast('Google-Drive-Verbindung getrennt.', 'info');
         }
 
         function escapeHTML(str) {
             return String(str).replace(/[&<>'"]/g, tag => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
             }[tag] || tag));
+        }
+
+        // ==========================================
+        // PWA-INSTALLATION & VOLLBILD-APP-MODUS
+        // ==========================================
+        let deferredInstallPrompt = null;
+
+        function isRunningStandalone() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function updateInstallButtonVisibility() {
+            const btn = document.getElementById('btn-install-pwa');
+            if (!btn) return;
+            if (isRunningStandalone()) {
+                btn.classList.add('hidden');
+                btn.classList.remove('flex');
+            } else {
+                btn.classList.remove('hidden');
+                btn.classList.add('flex');
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updateInstallButtonVisibility();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            updateInstallButtonVisibility();
+            showToast('DriveNote wurde als App installiert!', 'success');
+        });
+
+        async function triggerPwaInstall() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                try {
+                    await deferredInstallPrompt.userChoice;
+                } catch (e) {}
+                deferredInstallPrompt = null;
+                updateInstallButtonVisibility();
+            } else {
+                document.getElementById('install-modal').classList.remove('hidden');
+            }
+        }
+
+        function closeInstallModal() {
+            document.getElementById('install-modal').classList.add('hidden');
         }
 
         window.addEventListener('resize', () => {
@@ -1859,6 +1827,7 @@
             setMode('Arbeit', false);
             updateEngineSubtitle();
             initInteractivePageSlide();
+            updateInstallButtonVisibility();
             syncWithDrive(false);
         });
     </script>
