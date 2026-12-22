@@ -102,7 +102,6 @@
             animation: pulse-ring 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
         }
 
-        /* Sanfte Wisch-Animation beim Kategoriewechsel */
         .swipe-area {
             touch-action: pan-y;
         }
@@ -150,7 +149,7 @@
     <!-- Hauptbereich (Wischfläche für Privat <-> Geschäftlich) -->
     <main id="swipe-container" class="swipe-area flex-1 max-w-2xl w-full mx-auto px-4 py-5 flex flex-col gap-5">
 
-        <!-- Kompakter Modus-Indikator (auch klickbar, zusätzlich zum Wischen) -->
+        <!-- Modus-Indikator (auch klickbar, zusätzlich zum Wischen) -->
         <div class="flex items-center justify-center gap-2">
             <button id="pill-privat" onclick="setMode('Privat')" class="px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border">
                 <i class="fa-solid fa-house"></i> Privat
@@ -285,11 +284,6 @@
         let isRecording = false;
         let recognition = null;
         let finalBuffer = '';
-
-        // Audio-Wellenform (Canvas + Web Audio API)
-        let audioContext = null;
-        let analyser = null;
-        let micStream = null;
         let waveAnimId = null;
 
         // ==========================================
@@ -300,7 +294,8 @@
             const isBusiness = currentMode === 'Arbeit';
 
             document.body.classList.toggle('mode-business', isBusiness);
-            document.getElementById('meta-theme-color').setAttribute('content', isBusiness ? '#061210' : '#090d16');
+            const metaColor = document.getElementById('meta-theme-color');
+            if (metaColor) metaColor.setAttribute('content', isBusiness ? '#061210' : '#090d16');
             document.getElementById('mode-indicator-label').textContent = isBusiness ? 'Geschäftlich' : 'Privat';
 
             const pillPrivat = document.getElementById('pill-privat');
@@ -320,9 +315,10 @@
             renderNotes();
         }
 
-        // Wisch-Gesten (Touch & Maus) zum Wechseln zwischen Privat und Geschäftlich
+        // Wisch-Gesten (Touch) zum Wechseln zwischen Privat und Geschäftlich
         function initSwipeGestures() {
             const area = document.getElementById('swipe-container');
+            if (!area) return;
             let startX = 0;
             let startY = 0;
             let tracking = false;
@@ -340,7 +336,6 @@
                 const diffX = e.changedTouches[0].clientX - startX;
                 const diffY = e.changedTouches[0].clientY - startY;
 
-                // Nur waagerechtes Wischen ab 60px auswerten
                 if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY) * 1.4) {
                     if (diffX < 0 && currentMode !== 'Arbeit') {
                         setMode('Arbeit', true);
@@ -352,7 +347,7 @@
         }
 
         // ==========================================
-        // ECHTE ANIMIERTE WELLENFORM (NUR BEI AUFNAHME)
+        // ANIMIERTE WELLENFORM (NUR BEI AUFNAHME)
         // ==========================================
         function resizeWaveformCanvas() {
             const canvas = document.getElementById('waveform-canvas');
@@ -365,13 +360,11 @@
             }
         }
 
-        async function startWaveform() {
+        function startWaveform() {
             const wrapper = document.getElementById('waveform-wrapper');
             wrapper.classList.remove('hidden');
             resizeWaveformCanvas();
 
-            // Rein visuelle Wellenform-Animation (ohne getUserMedia),
-            // damit die Browser-Spracherkennung (SpeechRecognition) das Mikrofon exklusiv nutzen kann.
             const canvas = document.getElementById('waveform-canvas');
             const ctx = canvas.getContext('2d');
             let phase = 0;
@@ -413,7 +406,11 @@
                     const radius = Math.min(barWidth / 2, barH / 2);
 
                     ctx.beginPath();
-                    ctx.roundRect(x, y, barWidth, barH, radius);
+                    if (ctx.roundRect) {
+                        ctx.roundRect(x, y, barWidth, barH, radius);
+                    } else {
+                        ctx.rect(x, y, barWidth, barH);
+                    }
                     ctx.fill();
                 }
             }
@@ -421,16 +418,10 @@
         }
 
         function stopWaveform() {
-            if (waveAnimId) cancelAnimationFrame(waveAnimId);
-            if (micStream) {
-                micStream.getTracks().forEach(t => t.stop());
-                micStream = null;
+            if (waveAnimId) {
+                cancelAnimationFrame(waveAnimId);
+                waveAnimId = null;
             }
-            if (audioContext) {
-                audioContext.close().catch(() => {});
-                audioContext = null;
-            }
-            analyser = null;
             document.getElementById('waveform-wrapper').classList.add('hidden');
         }
 
@@ -493,7 +484,7 @@
             }
         }
 
-        async function startRecording() {
+        function startRecording() {
             if (!recognition) {
                 recognition = setupSpeechRecognition();
             }
@@ -504,17 +495,13 @@
             isRecording = true;
 
             updateRecordButtonUI(true);
+            startWaveform();
 
-            // Wichtig: Spracherkennung direkt in der Tipp-Geste starten (vor await),
-            // damit Chrome auf Android & PC das Mikrofon nicht blockiert.
             try {
                 recognition.start();
             } catch (e) {
-                // Falls bereits aktiv, kurz ignorieren
+                // Falls bereits aktiv
             }
-
-            // Wellenform danach starten, ohne die Spracherkennung zu blockieren
-            startWaveform();
         }
 
         function stopRecording(autoSave) {
@@ -662,7 +649,6 @@
             finalBuffer = '';
             box.value = '';
 
-            // Sofort anzeigen & lokal sichern
             notes.unshift(newNote);
             saveLocalNotes();
             renderNotes();
