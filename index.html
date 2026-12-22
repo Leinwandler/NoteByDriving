@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" id="meta-theme-color" content="#090d16">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DriveNote">
+    <title>DriveNote – Sprachnotizen</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Farb-Variablen für flüssigen Wechsel zwischen Privat (Lila) und Geschäftlich (Smaragdgrün) */
+        :root {
+            --bg-main: #090d16;
+            --bg-card: #111827;
+            --bg-input: #070b14;
+            --border-card: #1e293b;
+            --accent-from: #6366f1;
+            --accent-to: #9333ea;
+            --accent-solid: #6366f1;
+            --accent-soft: rgba(99, 102, 241, 0.14);
+            --accent-border: rgba(99, 102, 241, 0.45);
+            --accent-text: #a5b4fc;
+            --accent-glow: rgba(124, 58, 237, 0.45);
+        }
+
+        body.mode-business {
+            --bg-main: #061210;
+            --bg-card: #0c1d1a;
+            --bg-input: #050f0d;
+            --border-card: #17342e;
+            --accent-from: #059669;
+            --accent-to: #0d9488;
+            --accent-solid: #10b981;
+            --accent-soft: rgba(16, 185, 129, 0.14);
+            --accent-border: rgba(16, 185, 129, 0.45);
+            --accent-text: #6ee7b7;
+            --accent-glow: rgba(16, 185, 129, 0.42);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+            transition: background-color 0.35s ease, color 0.35s ease;
+        }
+
+        .theme-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-card);
+            transition: background-color 0.35s ease, border-color 0.35s ease;
+        }
+
+        .theme-input {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-card);
+            transition: background-color 0.35s ease, border-color 0.2s ease;
+        }
+        .theme-input:focus {
+            border-color: var(--accent-solid);
+        }
+
+        .theme-gradient {
+            background: linear-gradient(135deg, var(--accent-from) 0%, var(--accent-to) 100%);
+            box-shadow: 0 12px 30px var(--accent-glow);
+            transition: all 0.25s ease;
+        }
+
+        .theme-btn-primary {
+            background: linear-gradient(135deg, var(--accent-from) 0%, var(--accent-to) 100%);
+            box-shadow: 0 8px 20px var(--accent-glow);
+            transition: all 0.2s ease;
+        }
+
+        .theme-accent-text {
+            color: var(--accent-text);
+            transition: color 0.35s ease;
+        }
+
+        .theme-pill {
+            background-color: var(--accent-soft);
+            border: 1px solid var(--accent-border);
+            color: var(--accent-text);
+            transition: all 0.35s ease;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.22); opacity: 0.18; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        .recording-pulse {
+            animation: pulse-ring 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        /* Sanfte Wisch-Animation beim Kategoriewechsel */
+        .swipe-area {
+            touch-action: pan-y;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 backdrop-blur-md border-b px-4 py-3 transition-colors duration-300" style="background-color: rgba(9,13,22,0.75); border-color: var(--border-card);">
+        <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl theme-gradient flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-microphone-lines text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg text-white leading-tight">DriveNote</h1>
+                        <span id="sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal
+                        </span>
+                    </div>
+                    <span class="text-[11px] text-slate-400 font-medium">Sprachnotizen • Google Drive Sync</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="syncWithDrive(true)" title="Mit Google Drive synchronisieren" class="w-9 h-9 rounded-xl theme-card text-slate-300 hover:text-white flex items-center justify-center transition-colors">
+                    <i id="sync-icon" class="fa-solid fa-arrows-rotate text-sm"></i>
+                </button>
+                <button onclick="openSettingsModal()" title="Google Drive verbinden" class="px-3 py-2 rounded-xl text-xs font-bold theme-pill flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-gear"></i> <span class="hidden sm:inline">Drive</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Benachrichtigung -->
+    <div id="toast" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 w-11/12 max-w-sm pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+        <div class="theme-card text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+            <p id="toast-msg" class="text-sm font-medium"></p>
+        </div>
+    </div>
+
+    <!-- Hauptbereich (Wischfläche für Privat <-> Geschäftlich) -->
+    <main id="swipe-container" class="swipe-area flex-1 max-w-2xl w-full mx-auto px-4 py-5 flex flex-col gap-5">
+
+        <!-- Kompakter Modus-Indikator (auch klickbar, zusätzlich zum Wischen) -->
+        <div class="flex items-center justify-center gap-2">
+            <button id="pill-privat" onclick="setMode('Privat')" class="px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border">
+                <i class="fa-solid fa-house"></i> Privat
+            </button>
+            <span class="text-[11px] text-slate-500 flex items-center gap-1 px-1" title="Nach links oder rechts wischen zum Wechseln">
+                <i class="fa-solid fa-left-right"></i>
+            </span>
+            <button id="pill-business" onclick="setMode('Arbeit')" class="px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border">
+                <i class="fa-solid fa-briefcase"></i> Geschäftlich
+            </button>
+        </div>
+
+        <!-- 1. Aufnahme-Karte -->
+        <section class="theme-card rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col">
+            <!-- Status Leiste -->
+            <div class="flex items-center justify-between mb-3 min-h-[24px]">
+                <div class="flex items-center gap-2.5">
+                    <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors"></span>
+                    <span id="status-text" class="text-xs font-bold uppercase tracking-wider text-slate-400">Bereit zum Einsprechen</span>
+                </div>
+                <span id="mode-indicator-label" class="text-[11px] font-bold uppercase tracking-wider theme-accent-text">
+                    Privat
+                </span>
+            </div>
+
+            <!-- Live Textfeld -->
+            <textarea id="transcript-box" rows="4" placeholder="Tippe unten auf den großen Button und sprich deinen Gedanken frei ein..." class="w-full theme-input rounded-2xl p-4 text-lg sm:text-xl font-medium text-white placeholder-slate-500 resize-none focus:outline-none leading-relaxed"></textarea>
+
+            <!-- Animierte Wellenform (nur während der Aufnahme sichtbar) -->
+            <div id="waveform-wrapper" class="hidden mt-4 rounded-2xl theme-input px-3 py-2 flex items-center justify-center">
+                <canvas id="waveform-canvas" class="w-full h-12 block"></canvas>
+            </div>
+
+            <!-- Aktions-Buttons unter Textfeld -->
+            <div class="flex items-center justify-between mt-4">
+                <button onclick="clearTranscript()" class="text-xs sm:text-sm text-slate-400 hover:text-white py-2 px-3 rounded-xl hover:bg-white/5 transition-colors">
+                    <i class="fa-solid fa-eraser mr-1.5"></i>Leeren
+                </button>
+                <button onclick="saveNote()" class="text-xs sm:text-sm font-bold theme-btn-primary text-white py-2.5 px-5 rounded-xl active:scale-95">
+                    <i class="fa-solid fa-check mr-1.5"></i>Gedanken speichern
+                </button>
+            </div>
+
+            <!-- Ein großer Start/Stop-Button -->
+            <div class="mt-7 mb-2 flex flex-col items-center justify-center">
+                <div class="relative flex items-center justify-center">
+                    <div id="pulse-ring" class="hidden absolute w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-rose-500/30 recording-pulse pointer-events-none"></div>
+                    <button id="btn-record" onclick="toggleRecording()" aria-label="Aufnahme starten oder stoppen" class="relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full theme-gradient text-white flex flex-col items-center justify-center active:scale-95 border-4" style="border-color: var(--bg-card);">
+                        <i id="record-icon" class="fa-solid fa-microphone text-3xl sm:text-4xl mb-1"></i>
+                        <span id="record-label" class="text-[11px] font-extrabold uppercase tracking-wider">Start</span>
+                    </button>
+                </div>
+                <p id="record-hint" class="text-xs text-slate-400 mt-4 text-center">
+                    Tippen zum Starten • Bei Stopp wird dein Gedanke automatisch gespeichert
+                </p>
+            </div>
+        </section>
+
+        <!-- 2. Liste der gespeicherten Gedanken -->
+        <section>
+            <div class="flex items-center justify-between mb-3 px-1">
+                <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-inbox theme-accent-text"></i> Gespeicherte Gedanken
+                    <span id="note-count" class="bg-white/10 text-slate-200 text-xs px-2 py-0.5 rounded-full">0</span>
+                </h2>
+                <button onclick="copyAllNotes()" class="text-xs font-semibold text-slate-300 hover:text-white py-1.5 px-3 rounded-xl theme-card transition-colors">
+                    <i class="fa-solid fa-copy mr-1"></i>Alle kopieren
+                </button>
+            </div>
+
+            <!-- Leerer Zustand -->
+            <div id="empty-state" class="theme-card rounded-3xl p-8 text-center">
+                <i class="fa-solid fa-microphone-slash text-slate-500 text-2xl mb-2"></i>
+                <p id="empty-state-text" class="text-sm text-slate-400">Noch keine Sprachnotizen vorhanden. Sprich oben deinen ersten Gedanken ein!</p>
+            </div>
+
+            <!-- Notizen-Liste -->
+            <div id="notes-list" class="space-y-3 pb-10"></div>
+        </section>
+
+    </main>
+
+    <!-- Modal: Google Drive Verbindung einrichten -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="theme-card rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-brands fa-google-drive theme-accent-text"></i> Google Drive verbinden
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white p-1.5">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                Trage hier einmalig deine bestehende Apps-Script-URL und dein geheimes Token ein. Die Daten werden nur lokal in deinem Browser gespeichert.
+            </p>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Apps Script Web-App-URL</label>
+                    <input id="input-drive-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full theme-input rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Geheimes Token</label>
+                    <input id="input-drive-token" type="password" placeholder="DEIN_GEHEIMES_TOKEN" class="w-full theme-input rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 mt-6">
+                <button onclick="clearDriveSettings()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors">
+                    Trennen
+                </button>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/5">Abbrechen</button>
+                    <button onclick="saveDriveSettings()" class="px-5 py-2 rounded-xl text-xs font-bold text-white theme-btn-primary">Speichern & Sync</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ZUSTAND & KONFIGURATION
+        // ==========================================
+        const STORAGE_NOTES_KEY = 'drivenote_html_notes_v1';
+        const STORAGE_URL_KEY = 'drivenote_apps_script_url';
+        const STORAGE_TOKEN_KEY = 'drivenote_apps_script_token';
+
+        let currentMode = 'Privat'; // 'Privat' oder 'Arbeit' (Geschäftlich)
+        let notes = [];
+        let isRecording = false;
+        let recognition = null;
+        let finalBuffer = '';
+
+        // Audio-Wellenform (Canvas + Web Audio API)
+        let audioContext = null;
+        let analyser = null;
+        let micStream = null;
+        let waveAnimId = null;
+
+        // ==========================================
+        // MODUS-WECHSEL (PRIVAT <-> GESCHÄFTLICH)
+        // ==========================================
+        function setMode(mode, showFeedback = false) {
+            currentMode = mode === 'Arbeit' ? 'Arbeit' : 'Privat';
+            const isBusiness = currentMode === 'Arbeit';
+
+            document.body.classList.toggle('mode-business', isBusiness);
+            document.getElementById('meta-theme-color').setAttribute('content', isBusiness ? '#061210' : '#090d16');
+            document.getElementById('mode-indicator-label').textContent = isBusiness ? 'Geschäftlich' : 'Privat';
+
+            const pillPrivat = document.getElementById('pill-privat');
+            const pillBusiness = document.getElementById('pill-business');
+
+            if (isBusiness) {
+                pillBusiness.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-emerald-500/20 text-emerald-300 border-emerald-400/60 shadow-lg shadow-emerald-900/40';
+                pillPrivat.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-transparent text-slate-400 border-transparent hover:text-white';
+            } else {
+                pillPrivat.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-indigo-500/20 text-indigo-300 border-indigo-400/60 shadow-lg shadow-indigo-900/40';
+                pillBusiness.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-transparent text-slate-400 border-transparent hover:text-white';
+            }
+
+            if (showFeedback) {
+                showToast(isBusiness ? 'Modus: Geschäftlich' : 'Modus: Privat', 'info');
+            }
+            renderNotes();
+        }
+
+        // Wisch-Gesten (Touch & Maus) zum Wechseln zwischen Privat und Geschäftlich
+        function initSwipeGestures() {
+            const area = document.getElementById('swipe-container');
+            let startX = 0;
+            let startY = 0;
+            let tracking = false;
+
+            area.addEventListener('touchstart', (e) => {
+                if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                tracking = true;
+            }, { passive: true });
+
+            area.addEventListener('touchend', (e) => {
+                if (!tracking) return;
+                tracking = false;
+                const diffX = e.changedTouches[0].clientX - startX;
+                const diffY = e.changedTouches[0].clientY - startY;
+
+                // Nur waagerechtes Wischen ab 60px auswerten
+                if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY) * 1.4) {
+                    if (diffX < 0 && currentMode !== 'Arbeit') {
+                        setMode('Arbeit', true);
+                    } else if (diffX > 0 && currentMode !== 'Privat') {
+                        setMode('Privat', true);
+                    }
+                }
+            }, { passive: true });
+        }
+
+        // ==========================================
+        // ECHTE ANIMIERTE WELLENFORM (NUR BEI AUFNAHME)
+        // ==========================================
+        function resizeWaveformCanvas() {
+            const canvas = document.getElementById('waveform-canvas');
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            if (rect.width > 0 && rect.height > 0) {
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+            }
+        }
+
+        async function startWaveform() {
+            const wrapper = document.getElementById('waveform-wrapper');
+            wrapper.classList.remove('hidden');
+            resizeWaveformCanvas();
+
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioContext.createMediaStreamSource(micStream);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 128;
+                source.connect(analyser);
+
+                const bufferLength = analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                const canvas = document.getElementById('waveform-canvas');
+                const ctx = canvas.getContext('2d');
+
+                function draw() {
+                    if (!isRecording) return;
+                    waveAnimId = requestAnimationFrame(draw);
+                    analyser.getByteFrequencyData(dataArray);
+
+                    const w = canvas.width;
+                    const h = canvas.height;
+                    ctx.clearRect(0, 0, w, h);
+
+                    const barCount = 32;
+                    const gap = w * 0.012;
+                    const barWidth = (w - gap * (barCount - 1)) / barCount;
+                    const isBusiness = currentMode === 'Arbeit';
+
+                    const grad = ctx.createLinearGradient(0, 0, w, 0);
+                    if (isBusiness) {
+                        grad.addColorStop(0, '#10b981');
+                        grad.addColorStop(0.5, '#34d399');
+                        grad.addColorStop(1, '#14b8a6');
+                    } else {
+                        grad.addColorStop(0, '#6366f1');
+                        grad.addColorStop(0.5, '#a855f7');
+                        grad.addColorStop(1, '#818cf8');
+                    }
+                    ctx.fillStyle = grad;
+
+                    for (let i = 0; i < barCount; i++) {
+                        const dataIndex = Math.floor((i / barCount) * bufferLength * 0.75);
+                        const value = dataArray[dataIndex] / 255;
+                        const minH = h * 0.12;
+                        const barH = Math.max(minH, value * h * 0.92);
+                        const x = i * (barWidth + gap);
+                        const y = (h - barH) / 2;
+                        const radius = Math.min(barWidth / 2, barH / 2);
+
+                        ctx.beginPath();
+                        ctx.roundRect(x, y, barWidth, barH, radius);
+                        ctx.fill();
+                    }
+                }
+                draw();
+            } catch (err) {
+                showToast('Mikrofon konnte nicht geöffnet werden.', 'error');
+            }
+        }
+
+        function stopWaveform() {
+            if (waveAnimId) cancelAnimationFrame(waveAnimId);
+            if (micStream) {
+                micStream.getTracks().forEach(t => t.stop());
+                micStream = null;
+            }
+            if (audioContext) {
+                audioContext.close().catch(() => {});
+                audioContext = null;
+            }
+            analyser = null;
+            document.getElementById('waveform-wrapper').classList.add('hidden');
+        }
+
+        // ==========================================
+        // SPRACHERKENNUNG (START & STOP IN EINEM BUTTON)
+        // ==========================================
+        function setupSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast('Spracherkennung wird hier nicht unterstützt. Bitte Chrome nutzen.', 'error');
+                return null;
+            }
+
+            const rec = new SpeechRecognition();
+            rec.lang = 'de-DE';
+            rec.continuous = false;
+            rec.interimResults = true;
+            rec.maxAlternatives = 1;
+
+            rec.onresult = (event) => {
+                let interim = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalBuffer += transcript + ' ';
+                    } else {
+                        interim += transcript;
+                    }
+                }
+                const box = document.getElementById('transcript-box');
+                box.value = (finalBuffer + interim).trim();
+                box.scrollTop = box.scrollHeight;
+            };
+
+            rec.onerror = (event) => {
+                if (event.error === 'no-speech' || event.error === 'aborted') return;
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    showToast('Mikrofon-Berechtigung verweigert.', 'error');
+                }
+            };
+
+            rec.onend = () => {
+                if (isRecording) {
+                    setTimeout(() => {
+                        if (isRecording) {
+                            try { rec.start(); } catch (e) {}
+                        }
+                    }, 150);
+                }
+            };
+
+            return rec;
+        }
+
+        function toggleRecording() {
+            if (isRecording) {
+                stopRecording(true);
+            } else {
+                startRecording();
+            }
+        }
+
+        async function startRecording() {
+            if (!recognition) {
+                recognition = setupSpeechRecognition();
+            }
+            if (!recognition) return;
+
+            const existingText = document.getElementById('transcript-box').value.trim();
+            finalBuffer = existingText ? existingText + ' ' : '';
+            isRecording = true;
+
+            updateRecordButtonUI(true);
+            await startWaveform();
+            try { recognition.start(); } catch (e) {}
+        }
+
+        function stopRecording(autoSave) {
+            isRecording = false;
+            stopWaveform();
+            if (recognition) {
+                try { recognition.stop(); } catch (e) {}
+            }
+            updateRecordButtonUI(false);
+
+            const text = document.getElementById('transcript-box').value.trim();
+            if (autoSave && text.length > 0) {
+                saveNote();
+            }
+        }
+
+        function updateRecordButtonUI(recording) {
+            const btn = document.getElementById('btn-record');
+            const icon = document.getElementById('record-icon');
+            const label = document.getElementById('record-label');
+            const pulse = document.getElementById('pulse-ring');
+            const dot = document.getElementById('status-dot');
+            const status = document.getElementById('status-text');
+
+            if (recording) {
+                btn.className = 'relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-rose-600 to-orange-500 text-white shadow-2xl shadow-rose-600/50 flex flex-col items-center justify-center scale-105 border-4 transition-all';
+                btn.style.borderColor = 'var(--bg-card)';
+                icon.className = 'fa-solid fa-stop text-3xl sm:text-4xl mb-1';
+                label.textContent = 'Stopp';
+                pulse.classList.remove('hidden');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                status.textContent = 'Aufnahme läuft...';
+                status.className = 'text-xs font-bold uppercase tracking-wider text-rose-400';
+            } else {
+                btn.className = 'relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full theme-gradient text-white flex flex-col items-center justify-center active:scale-95 border-4 transition-all';
+                btn.style.borderColor = 'var(--bg-card)';
+                icon.className = 'fa-solid fa-microphone text-3xl sm:text-4xl mb-1';
+                label.textContent = 'Start';
+                pulse.classList.add('hidden');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+                status.textContent = 'Bereit zum Einsprechen';
+                status.className = 'text-xs font-bold uppercase tracking-wider text-slate-400';
+            }
+        }
+
+        // ==========================================
+        // GOOGLE DRIVE APPS SCRIPT SYNC
+        // ==========================================
+        function getDriveConfig() {
+            const url = (localStorage.getItem(STORAGE_URL_KEY) || '').trim();
+            const token = (localStorage.getItem(STORAGE_TOKEN_KEY) || '').trim();
+            return url && token ? { url, token } : null;
+        }
+
+        function updateSyncBadge(status) {
+            const badge = document.getElementById('sync-badge');
+            if (status === 'live') {
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Live';
+            } else if (status === 'loading') {
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 flex items-center gap-1 whitespace-nowrap';
+                badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[8px]"></i> Sync...';
+            } else {
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal';
+            }
+        }
+
+        function loadLocalNotes() {
+            try {
+                const raw = localStorage.getItem(STORAGE_NOTES_KEY);
+                notes = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                notes = [];
+            }
+            renderNotes();
+        }
+
+        function saveLocalNotes() {
+            try {
+                localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(notes));
+            } catch (e) {}
+        }
+
+        async function syncWithDrive(showMsg = false) {
+            const cfg = getDriveConfig();
+            if (!cfg) {
+                updateSyncBadge('local');
+                if (showMsg) openSettingsModal();
+                return;
+            }
+
+            const icon = document.getElementById('sync-icon');
+            icon.classList.add('fa-spin');
+            updateSyncBadge('loading');
+
+            try {
+                const sep = cfg.url.includes('?') ? '&' : '?';
+                const resp = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}`);
+                const data = await resp.json();
+                if (data.status === 'ok' && Array.isArray(data.notes)) {
+                    notes = data.notes;
+                    saveLocalNotes();
+                    renderNotes();
+                    updateSyncBadge('live');
+                    if (showMsg) showToast('Mit Google Drive synchronisiert!', 'success');
+                } else {
+                    updateSyncBadge('local');
+                    if (showMsg) showToast(data.message || 'Drive-Antwort ungültig', 'error');
+                }
+            } catch (err) {
+                updateSyncBadge('local');
+                if (showMsg) showToast('Google Drive gerade nicht erreichbar.', 'error');
+            } finally {
+                icon.classList.remove('fa-spin');
+            }
+        }
+
+        // ==========================================
+        // NOTIZEN SPEICHERN, LÖSCHEN & ANZEIGEN
+        // ==========================================
+        function clearTranscript() {
+            finalBuffer = '';
+            document.getElementById('transcript-box').value = '';
+        }
+
+        async function saveNote() {
+            const box = document.getElementById('transcript-box');
+            const text = box.value.trim();
+            if (!text) {
+                showToast('Bitte erst etwas einsprechen oder eintippen.', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const newNote = {
+                id: Date.now().toString(),
+                timestamp: now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+                           ' • ' +
+                           now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr',
+                text: text,
+                category: currentMode
+            };
+
+            finalBuffer = '';
+            box.value = '';
+
+            // Sofort anzeigen & lokal sichern
+            notes.unshift(newNote);
+            saveLocalNotes();
+            renderNotes();
+
+            const cfg = getDriveConfig();
+            if (cfg) {
+                try {
+                    const resp = await fetch(cfg.url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            token: cfg.token,
+                            action: 'add',
+                            id: newNote.id,
+                            timestamp: newNote.timestamp,
+                            text: newNote.text,
+                            category: newNote.category
+                        })
+                    });
+                    const data = await resp.json();
+                    if (data.status === 'ok') {
+                        updateSyncBadge('live');
+                        showToast(`Gespeichert (${currentMode === 'Arbeit' ? 'Geschäftlich' : 'Privat'})`, 'success');
+                        return;
+                    }
+                } catch (err) {
+                    updateSyncBadge('local');
+                }
+            }
+            showToast('Lokal gespeichert', 'success');
+        }
+
+        async function deleteNote(id) {
+            notes = notes.filter(n => String(n.id) !== String(id));
+            saveLocalNotes();
+            renderNotes();
+
+            const cfg = getDriveConfig();
+            if (cfg) {
+                try {
+                    await fetch(cfg.url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            token: cfg.token,
+                            action: 'delete',
+                            id: String(id)
+                        })
+                    });
+                } catch (e) {}
+            }
+            showToast('Notiz gelöscht', 'info');
+        }
+
+        function copySingleNote(id) {
+            const note = notes.find(n => String(n.id) === String(id));
+            if (!note) return;
+            copyToClipboard(note.text);
+            showToast('Notiz kopiert!', 'success');
+        }
+
+        function copyAllNotes() {
+            const filtered = notes.filter(n => (n.category || 'Privat') === currentMode);
+            if (filtered.length === 0) {
+                showToast('Keine Notizen in diesem Bereich.', 'info');
+                return;
+            }
+            const label = currentMode === 'Arbeit' ? 'Geschäftlich' : 'Privat';
+            const allText = filtered.map(n => `[${n.timestamp} • ${label}]\n${n.text}`).join('\n\n---\n\n');
+            copyToClipboard(allText);
+            showToast('Alle Notizen kopiert!', 'success');
+        }
+
+        function copyToClipboard(text) {
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+        }
+
+        function renderNotes() {
+            const list = document.getElementById('notes-list');
+            const empty = document.getElementById('empty-state');
+            const emptyText = document.getElementById('empty-state-text');
+            const count = document.getElementById('note-count');
+
+            const filtered = notes.filter(n => (n.category || 'Privat') === currentMode);
+            count.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                emptyText.textContent = currentMode === 'Arbeit'
+                    ? 'Noch keine geschäftlichen Sprachnotizen. Sprich oben deinen ersten Gedanken ein!'
+                    : 'Noch keine privaten Sprachnotizen. Sprich oben deinen ersten Gedanken ein!';
+                return;
+            }
+
+            empty.classList.add('hidden');
+            list.innerHTML = filtered.map(note => {
+                const isBiz = (note.category || 'Privat') === 'Arbeit';
+                const badgeClass = isBiz
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                    : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35';
+                const badgeLabel = isBiz ? 'Geschäftlich' : 'Privat';
+                const borderAccent = isBiz ? 'border-l-4 border-l-emerald-500' : 'border-l-4 border-l-indigo-500';
+
+                return `
+                    <div class="theme-card ${borderAccent} rounded-2xl p-4 sm:p-5 shadow-md">
+                        <div class="flex items-center justify-between mb-2 gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-[11px] font-semibold theme-accent-text">
+                                    <i class="fa-regular fa-clock mr-1"></i>${escapeHTML(note.timestamp)}
+                                </span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">
+                                    ${badgeLabel}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="copySingleNote('${escapeHTML(note.id)}')" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-colors" title="Kopieren">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                                <button onclick="deleteNote('${escapeHTML(note.id)}')" class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors" title="Löschen">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-sm sm:text-base text-slate-100 leading-relaxed whitespace-pre-line">${escapeHTML(note.text)}</p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // EINSTELLUNGS-MODAL (GOOGLE DRIVE)
+        // ==========================================
+        function openSettingsModal() {
+            document.getElementById('input-drive-url').value = localStorage.getItem(STORAGE_URL_KEY) || '';
+            document.getElementById('input-drive-token').value = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveDriveSettings() {
+            const url = document.getElementById('input-drive-url').value.trim();
+            const token = document.getElementById('input-drive-token').value.trim();
+            if (!url || !token) {
+                showToast('Bitte URL und Token eingeben.', 'error');
+                return;
+            }
+            localStorage.setItem(STORAGE_URL_KEY, url);
+            localStorage.setItem(STORAGE_TOKEN_KEY, token);
+            closeSettingsModal();
+            syncWithDrive(true);
+        }
+
+        function clearDriveSettings() {
+            localStorage.removeItem(STORAGE_URL_KEY);
+            localStorage.removeItem(STORAGE_TOKEN_KEY);
+            updateSyncBadge('local');
+            closeSettingsModal();
+            showToast('Google-Drive-Verbindung getrennt.', 'info');
+        }
+
+        // ==========================================
+        // HILFSFUNKTIONEN
+        // ==========================================
+        let toastTimer = null;
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-msg');
+
+            text.textContent = msg;
+            if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
+            else if (type === 'error') icon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-lg';
+            else icon.className = 'fa-solid fa-circle-info theme-accent-text text-lg';
+
+            toast.classList.remove('opacity-0', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-4');
+            }, 2600);
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        window.addEventListener('resize', () => {
+            if (isRecording) resizeWaveformCanvas();
+        });
+
+        window.addEventListener('load', () => {
+            loadLocalNotes();
+            setMode('Privat', false);
+            initSwipeGestures();
+            syncWithDrive(false);
+        });
+    </script>
+</body>
+</html>
