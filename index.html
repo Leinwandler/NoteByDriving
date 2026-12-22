@@ -513,8 +513,17 @@
             isRecording = true;
 
             updateRecordButtonUI(true);
-            await startWaveform();
-            try { recognition.start(); } catch (e) {}
+
+            // Wichtig: Spracherkennung direkt in der Tipp-Geste starten (vor await),
+            // damit Chrome auf Android & PC das Mikrofon nicht blockiert.
+            try {
+                recognition.start();
+            } catch (e) {
+                // Falls bereits aktiv, kurz ignorieren
+            }
+
+            // Wellenform danach starten, ohne die Spracherkennung zu blockieren
+            startWaveform();
         }
 
         function stopRecording(autoSave) {
