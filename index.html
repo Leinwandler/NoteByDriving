@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" id="meta-theme-color" content="#090d16">
+    <meta name="theme-color" id="meta-theme-color" content="#061210">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -43,6 +43,20 @@
             --accent-border: rgba(16, 185, 129, 0.45);
             --accent-text: #6ee7b7;
             --accent-glow: rgba(16, 185, 129, 0.42);
+        }
+
+        body.mode-nerdy {
+            --bg-main: #14100b;
+            --bg-card: #211a12;
+            --bg-input: #100c08;
+            --border-card: #3d2f20;
+            --accent-from: #b47b38;
+            --accent-to: #8c5828;
+            --accent-solid: #c88d48;
+            --accent-soft: rgba(200, 141, 72, 0.16);
+            --accent-border: rgba(200, 141, 72, 0.45);
+            --accent-text: #e6c294;
+            --accent-glow: rgba(180, 123, 56, 0.42);
         }
 
         body {
@@ -116,7 +130,7 @@
         }
         .slider-track {
             display: flex;
-            width: 200%;
+            width: 300%;
             will-change: transform;
         }
         .slider-track.smooth-slide {
@@ -155,75 +169,93 @@
             background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
             box-shadow: 0 12px 30px rgba(16, 185, 129, 0.42);
         }
+
+        .card-nerdy {
+            background-color: #211a12;
+            border: 1px solid #3d2f20;
+        }
+        .input-nerdy {
+            background-color: #100c08;
+            border: 1px solid #3d2f20;
+        }
+        .input-nerdy:focus {
+            border-color: #c88d48;
+        }
+        .btn-grad-nerdy {
+            background: linear-gradient(135deg, #b47b38 0%, #8c5828 100%);
+            box-shadow: 0 12px 30px rgba(180, 123, 56, 0.42);
+        }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col mode-business">
 
     <!-- Toast-Benachrichtigung -->
-    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-4 transition-all duration-300">
-        <div class="theme-card rounded-2xl px-4 py-2.5 shadow-2xl flex items-center gap-2.5">
-            <i id="toast-icon" class="fa-solid fa-circle-info theme-accent-text text-lg"></i>
-            <span id="toast-msg" class="text-xs sm:text-sm font-semibold text-white">Hinweis</span>
-        </div>
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-4 transition-all duration-300 theme-card px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-white/10">
+        <i id="toast-icon" class="fa-solid fa-circle-info theme-accent-text text-lg"></i>
+        <span id="toast-msg" class="text-xs sm:text-sm font-semibold text-white">Hinweis</span>
     </div>
 
-    <!-- Kopfbereich mit Logo, Status & Drive-Einstellungen -->
-    <header class="w-full max-w-full border-b border-white/10 bg-black/30 backdrop-blur-md sticky top-0 z-30" style="padding-top: env(safe-area-inset-top, 0px);">
-        <div class="max-w-2xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-10 h-10 rounded-2xl theme-gradient flex items-center justify-center text-white shadow-lg shrink-0">
-                    <i class="fa-solid fa-microphone-lines text-lg"></i>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">DriveNote</h1>
-                        <span id="sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap">
-                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal
-                        </span>
-                        <span id="silent-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 items-center gap-1 whitespace-nowrap">
-                            <i class="fa-solid fa-volume-xmark text-[9px]"></i> Lautlos
-                        </span>
-                    </div>
-                    <p id="engine-subtitle" class="text-[11px] text-slate-400 truncate">Sprachnotizen • Google Drive Sync</p>
-                </div>
+    <!-- Kopfleiste mit Status-Badges, Sync & Drive/Lautlos-Einstellungen -->
+    <header class="w-full max-w-2xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl theme-gradient flex items-center justify-center text-white shadow-lg shrink-0">
+                <i class="fa-solid fa-microphone-lines text-lg"></i>
             </div>
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight">DriveNote</h1>
+                    <span id="sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1 whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal
+                    </span>
+                    <span id="silent-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1 whitespace-nowrap">
+                        <i class="fa-solid fa-volume-xmark text-[9px]"></i> Lautlos
+                    </span>
+                </div>
+                <p id="engine-subtitle" class="text-[11px] text-slate-400 truncate">Sprachnotizen • Google Drive Sync</p>
+            </div>
+        </div>
 
-            <div class="flex items-center gap-2 shrink-0">
-                <button type="button" onclick="syncWithDrive(true)" class="w-9 h-9 rounded-xl theme-card flex items-center justify-center text-slate-200 hover:text-white transition-colors" title="Mit Google Drive synchronisieren">
-                    <i id="sync-icon" class="fa-solid fa-arrows-rotate text-xs"></i>
-                </button>
-                <button type="button" onclick="openSettingsModal()" class="h-9 px-3.5 rounded-xl theme-pill flex items-center gap-1.5 text-xs font-bold shadow-sm active:scale-95 transition-all">
-                    <i class="fa-solid fa-gear"></i>
-                    <span>Drive &amp; Ton</span>
-                </button>
-            </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button type="button" onclick="syncWithDrive(true)" class="theme-card hover:bg-white/5 text-slate-300 hover:text-white w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors" title="Mit Google Drive synchronisieren">
+                <i id="sync-icon" class="fa-solid fa-arrows-rotate text-xs sm:text-sm"></i>
+            </button>
+            <button type="button" onclick="openSettingsModal()" class="theme-pill hover:opacity-90 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shadow-sm">
+                <i class="fa-solid fa-gear"></i>
+                <span>Drive &amp; Ton</span>
+            </button>
         </div>
     </header>
 
-    <!-- Hauptbereich mit echtem Seiten-Slider (Privat <-> Geschäftlich) -->
+    <!-- Hauptbereich mit echtem Seiten-Slider (Privat <-> Geschäftlich <-> Nerdy Stuff) -->
     <main class="flex-1 w-full max-w-full min-w-0 flex flex-col pt-4">
 
-        <!-- Modus-Umschalter oben -->
-        <div class="max-w-2xl w-full mx-auto px-4 mb-4 flex items-center justify-center gap-2">
-            <button id="pill-privat" onclick="setMode('Privat')" class="px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border">
+        <!-- Modus-Umschalter oben (Links: Privat | Mitte: Geschäftlich | Rechts: Nerdy Stuff) -->
+        <div class="max-w-2xl w-full mx-auto px-2 sm:px-4 mb-4 flex items-center justify-center gap-1 sm:gap-2">
+            <button id="pill-privat" onclick="setMode('Privat')" class="px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap">
                 <i class="fa-solid fa-house"></i> Privat
             </button>
-            <span class="text-[11px] text-slate-500 flex items-center gap-1 px-1" title="Seite nach links oder rechts schieben">
+            <span class="text-[10px] text-slate-500 flex items-center px-0.5" title="Seite nach links oder rechts schieben">
                 <i class="fa-solid fa-arrows-left-right"></i>
             </span>
-            <button id="pill-business" onclick="setMode('Arbeit')" class="px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border">
+            <button id="pill-business" onclick="setMode('Arbeit')" class="px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap">
                 <i class="fa-solid fa-briefcase"></i> Geschäftlich
+            </button>
+            <span class="text-[10px] text-slate-500 flex items-center px-0.5" title="Seite nach links oder rechts schieben">
+                <i class="fa-solid fa-arrows-left-right"></i>
+            </span>
+            <button id="pill-nerdy" onclick="setMode('Nerdy')" class="px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap">
+                <i class="fa-solid fa-code"></i> Nerdy Stuff
             </button>
         </div>
 
         <!-- Verschiebbarer Viewport -->
         <div id="slider-viewport" class="slider-viewport flex-1">
-            <div id="slider-track" class="slider-track smooth-slide">
+            <div id="slider-track" class="slider-track smooth-slide" style="transform: translate3d(-33.333333%, 0, 0);">
 
                 <!-- ========================================== -->
-                <!-- SEITE 1: PRIVAT (LILA / INDIGO)            -->
+                <!-- SLIDE 1 (LINKS): PRIVAT (LILA / INDIGO)    -->
                 <!-- ========================================== -->
-                <div class="w-1/2 shrink-0 px-4 pb-10">
+                <div class="w-1/3 shrink-0 px-4 pb-10">
                     <div class="max-w-2xl mx-auto flex flex-col gap-5">
                         <!-- Aufnahme-Karte Privat -->
                         <section class="card-privat rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col">
@@ -292,9 +324,9 @@
                 </div>
 
                 <!-- ========================================== -->
-                <!-- SEITE 2: GESCHÄFTLICH (SMARAGDGRÜN)        -->
+                <!-- SLIDE 2 (MITTE / START): GESCHÄFTLICH      -->
                 <!-- ========================================== -->
-                <div class="w-1/2 shrink-0 px-4 pb-10">
+                <div class="w-1/3 shrink-0 px-4 pb-10">
                     <div class="max-w-2xl mx-auto flex flex-col gap-5">
                         <!-- Aufnahme-Karte Geschäftlich -->
                         <section class="card-arbeit rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col">
@@ -358,6 +390,77 @@
                             </div>
 
                             <div id="notes-list-Arbeit" class="space-y-3"></div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- SLIDE 3 (RECHTS): NERDY STUFF (SEPIA)      -->
+                <!-- ========================================== -->
+                <div class="w-1/3 shrink-0 px-4 pb-10">
+                    <div class="max-w-2xl mx-auto flex flex-col gap-5">
+                        <!-- Aufnahme-Karte Nerdy Stuff -->
+                        <section class="card-nerdy rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col">
+                            <div class="flex items-center justify-between mb-3 min-h-[24px]">
+                                <div class="flex items-center gap-2.5">
+                                    <span id="status-dot-Nerdy" class="w-2.5 h-2.5 rounded-full bg-[#8a7256] transition-colors"></span>
+                                    <span id="status-text-Nerdy" class="text-xs font-bold uppercase tracking-wider text-[#b89f80]">Bereit zum Einsprechen</span>
+                                </div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#e6c294]">
+                                    <i class="fa-solid fa-code mr-1"></i>Nerdy Stuff
+                                </span>
+                            </div>
+
+                            <textarea id="transcript-box-Nerdy" rows="4" placeholder="Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deine Programmier-Idee direkt einzugeben..." onkeydown="handleTextareaKeydown(event, 'Nerdy')" class="w-full input-nerdy rounded-2xl p-4 text-base sm:text-lg font-medium text-[#fdf6ec] placeholder-[#8a7256] resize-none focus:outline-none leading-relaxed"></textarea>
+
+                            <!-- Aktionsleiste für manuelle Texteingabe -->
+                            <div class="mt-3 flex items-center justify-between gap-2">
+                                <button type="button" onclick="clearManualText('Nerdy')" class="px-3 py-2 rounded-xl text-xs font-semibold text-[#b89f80] hover:text-[#fdf6ec] hover:bg-white/5 flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-eraser"></i> Leeren
+                                </button>
+                                <button type="button" id="btn-save-manual-Nerdy" onclick="saveManualText('Nerdy')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white btn-grad-nerdy flex items-center gap-1.5 active:scale-95 transition-all">
+                                    <i class="fa-solid fa-check"></i> Idee speichern
+                                </button>
+                            </div>
+
+                            <!-- Wellenform (nur während Aufnahme sichtbar) -->
+                            <div id="waveform-wrapper-Nerdy" class="hidden mt-4 rounded-2xl input-nerdy px-3 py-2 flex items-center justify-center">
+                                <canvas id="waveform-canvas-Nerdy" class="w-full h-12 block"></canvas>
+                            </div>
+
+                            <!-- Großer Start/Stop-Button -->
+                            <div class="mt-7 mb-1 flex flex-col items-center justify-center">
+                                <div class="relative flex items-center justify-center">
+                                    <div id="pulse-ring-Nerdy" class="hidden absolute w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-rose-500/30 recording-pulse pointer-events-none"></div>
+                                    <button id="btn-record-Nerdy" onclick="toggleRecording('Nerdy')" aria-label="Aufnahme Nerdy Stuff starten oder stoppen" class="relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full btn-grad-nerdy text-white flex flex-col items-center justify-center active:scale-95 border-4 border-[#211a12] transition-all">
+                                        <i id="record-icon-Nerdy" class="fa-solid fa-microphone text-3xl sm:text-4xl mb-1"></i>
+                                        <span id="record-label-Nerdy" class="text-[11px] font-extrabold uppercase tracking-wider">Start</span>
+                                    </button>
+                                </div>
+                                <p class="text-xs text-[#b89f80] mt-4 text-center">
+                                    Tippen zum Starten • Bei Stopp wird automatisch gespeichert
+                                </p>
+                            </div>
+                        </section>
+
+                        <!-- Liste Nerdy Stuff -->
+                        <section>
+                            <div class="flex items-center justify-between mb-3 px-1">
+                                <h2 class="text-sm sm:text-base font-bold text-[#fdf6ec] flex items-center gap-2">
+                                    <i class="fa-solid fa-terminal text-[#c88d48]"></i> Gespeicherte Ideen
+                                    <span id="note-count-Nerdy" class="bg-[#c88d48]/20 text-[#e6c294] text-xs px-2 py-0.5 rounded-full">0</span>
+                                </h2>
+                                <button onclick="copyAllNotes('Nerdy')" class="text-xs font-semibold text-[#d8be9e] hover:text-white py-1.5 px-3 rounded-xl card-nerdy transition-colors">
+                                    <i class="fa-solid fa-copy mr-1"></i>Alle kopieren
+                                </button>
+                            </div>
+
+                            <div id="empty-state-Nerdy" class="card-nerdy rounded-3xl p-8 text-center">
+                                <i class="fa-solid fa-code text-[#8a7256] text-2xl mb-2"></i>
+                                <p class="text-sm text-[#b89f80]">Noch keine Programmier-Ideen gespeichert. Sprich oben deinen ersten Nerdy-Gedanken ein!</p>
+                            </div>
+
+                            <div id="notes-list-Nerdy" class="space-y-3"></div>
                         </section>
                     </div>
                 </div>
@@ -445,8 +548,11 @@
         const STORAGE_TOKEN_KEY = 'drivenote_apps_script_token';
         const STORAGE_GEMINI_KEY = 'drivenote_gemini_api_key';
 
-        let currentMode = 'Privat'; // 'Privat' oder 'Arbeit'
-        let recordingMode = 'Privat';
+        // Reihenfolge der 3 Slides: Links = Privat, Mitte (Start) = Arbeit, Rechts = Nerdy
+        const SLIDE_MODES = ['Privat', 'Arbeit', 'Nerdy'];
+
+        let currentMode = 'Arbeit'; // Startslide: Geschäftlich
+        let recordingMode = 'Arbeit';
         let notes = [];
         let isRecording = false;
         let isTranscribing = false;
@@ -454,8 +560,28 @@
 
         const DEFAULT_PLACEHOLDERS = {
             Privat: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen Gedanken direkt einzugeben...',
-            Arbeit: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen geschäftlichen Gedanken direkt einzugeben...'
+            Arbeit: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deinen geschäftlichen Gedanken direkt einzugeben...',
+            Nerdy: 'Tippe unten auf Start zum Einsprechen – oder tippe hier hinein, um deine Programmier-Idee direkt einzugeben...'
         };
+
+        function normalizeCategory(rawCat) {
+            const c = String(rawCat || '').trim();
+            if (c === 'Arbeit' || c === 'Geschäftlich') return 'Arbeit';
+            if (c === 'Nerdy' || c === 'Nerdy Stuff') return 'Nerdy';
+            return 'Privat';
+        }
+
+        function getCategoryDisplayLabel(mode) {
+            if (mode === 'Arbeit') return 'Geschäftlich';
+            if (mode === 'Nerdy') return 'Nerdy Stuff';
+            return 'Privat';
+        }
+
+        function getSheetCategoryValue(mode) {
+            if (mode === 'Nerdy') return 'Nerdy Stuff';
+            if (mode === 'Arbeit') return 'Arbeit';
+            return 'Privat';
+        }
 
         // Standard-Spracherkennung (bereinigt gegen Doppel-/Dreifach-Aufnahme)
         let recognition = null;
@@ -478,39 +604,52 @@
             const track = document.getElementById('slider-track');
             if (!track) return;
             track.classList.toggle('smooth-slide', animate);
-            const percent = currentMode === 'Arbeit' ? -50 : 0;
+            const idx = Math.max(0, SLIDE_MODES.indexOf(currentMode));
+            const percent = -(idx * (100 / SLIDE_MODES.length));
             track.style.transform = `translate3d(${percent}%, 0, 0)`;
         }
 
-        function setMode(mode) {
-            if (isRecording && mode !== recordingMode) {
+        function setMode(mode, animate = true) {
+            const normalized = normalizeCategory(mode);
+            if (isRecording && normalized !== recordingMode) {
                 showToast('Bitte erst die laufende Aufnahme stoppen.', 'info');
                 updateSliderPosition(true);
                 return;
             }
 
-            currentMode = mode === 'Arbeit' ? 'Arbeit' : 'Privat';
+            currentMode = normalized;
             const isBusiness = currentMode === 'Arbeit';
+            const isNerdy = currentMode === 'Nerdy';
 
             document.body.classList.toggle('mode-business', isBusiness);
+            document.body.classList.toggle('mode-nerdy', isNerdy);
+
             const metaColor = document.getElementById('meta-theme-color');
-            if (metaColor) metaColor.setAttribute('content', isBusiness ? '#061210' : '#090d16');
+            if (metaColor) {
+                metaColor.setAttribute('content', isNerdy ? '#14100b' : (isBusiness ? '#061210' : '#090d16'));
+            }
 
             const pillPrivat = document.getElementById('pill-privat');
             const pillBusiness = document.getElementById('pill-business');
+            const pillNerdy = document.getElementById('pill-nerdy');
+            const inactiveCls = 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-transparent text-slate-400 border-transparent hover:text-white';
 
-            if (isBusiness) {
-                pillBusiness.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-emerald-500/20 text-emerald-300 border-emerald-400/60 shadow-lg shadow-emerald-900/40';
-                pillPrivat.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-transparent text-slate-400 border-transparent hover:text-white';
-            } else {
-                pillPrivat.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-indigo-500/20 text-indigo-300 border-indigo-400/60 shadow-lg shadow-indigo-900/40';
-                pillBusiness.className = 'px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border bg-transparent text-slate-400 border-transparent hover:text-white';
-            }
+            pillPrivat.className = currentMode === 'Privat'
+                ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-indigo-500/20 text-indigo-300 border-indigo-400/60 shadow-lg shadow-indigo-900/40'
+                : inactiveCls;
 
-            updateSliderPosition(true);
+            pillBusiness.className = isBusiness
+                ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-emerald-500/20 text-emerald-300 border-emerald-400/60 shadow-lg shadow-emerald-900/40'
+                : inactiveCls;
+
+            pillNerdy.className = isNerdy
+                ? 'px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 border whitespace-nowrap bg-[#c88d48]/20 text-[#e6c294] border-[#c88d48]/60 shadow-lg shadow-black/40'
+                : inactiveCls;
+
+            updateSliderPosition(animate);
         }
 
-        // Interaktives Mitziehen der Seite per Finger (Touch) & Maus
+        // Interaktives Mitziehen der 3 Seiten per Finger (Touch) & Maus
         function initInteractivePageSlide() {
             const viewport = document.getElementById('slider-viewport');
             const track = document.getElementById('slider-track');
@@ -554,11 +693,12 @@
                     if (event && event.cancelable) event.preventDefault();
                     currentDx = dx;
                     const width = viewport.clientWidth || window.innerWidth;
-                    const basePx = currentMode === 'Arbeit' ? -width : 0;
+                    const idx = Math.max(0, SLIDE_MODES.indexOf(currentMode));
+                    const basePx = -idx * width;
 
-                    // Sanfter Gummiband-Widerstand an den Außenrändern
+                    // Sanfter Gummiband-Widerstand an den beiden Außenrändern (ganz links & ganz rechts)
                     let effectiveDx = dx;
-                    if ((currentMode === 'Privat' && dx > 0) || (currentMode === 'Arbeit' && dx < 0)) {
+                    if ((idx === 0 && dx > 0) || (idx === SLIDE_MODES.length - 1 && dx < 0)) {
                         effectiveDx = dx * 0.28;
                     }
 
@@ -573,11 +713,12 @@
                 if (axisLocked === 'x') {
                     const width = viewport.clientWidth || window.innerWidth;
                     const threshold = Math.min(75, width * 0.18);
+                    const idx = Math.max(0, SLIDE_MODES.indexOf(currentMode));
 
-                    if (currentMode === 'Privat' && currentDx < -threshold) {
-                        setMode('Arbeit');
-                    } else if (currentMode === 'Arbeit' && currentDx > threshold) {
-                        setMode('Privat');
+                    if (currentDx < -threshold && idx < SLIDE_MODES.length - 1) {
+                        setMode(SLIDE_MODES[idx + 1]);
+                    } else if (currentDx > threshold && idx > 0) {
+                        setMode(SLIDE_MODES[idx - 1]);
                     } else {
                         updateSliderPosition(true);
                     }
@@ -631,6 +772,7 @@
             const ctx = canvas.getContext('2d');
             let phase = 0;
             const isBusiness = mode === 'Arbeit';
+            const isNerdy = mode === 'Nerdy';
             const freqData = liveAnalyser ? new Uint8Array(liveAnalyser.frequencyBinCount) : null;
 
             function draw() {
@@ -651,7 +793,11 @@
                 const barWidth = (w - gap * (barCount - 1)) / barCount;
 
                 const grad = ctx.createLinearGradient(0, 0, w, 0);
-                if (isBusiness) {
+                if (isNerdy) {
+                    grad.addColorStop(0, '#b47b38');
+                    grad.addColorStop(0.5, '#e6c294');
+                    grad.addColorStop(1, '#c88d48');
+                } else if (isBusiness) {
                     grad.addColorStop(0, '#10b981');
                     grad.addColorStop(0.5, '#34d399');
                     grad.addColorStop(1, '#14b8a6');
@@ -1283,8 +1429,13 @@
             const pulse = document.getElementById(`pulse-ring-${mode}`);
             const dot = document.getElementById(`status-dot-${mode}`);
             const status = document.getElementById(`status-text-${mode}`);
-            const borderCol = mode === 'Arbeit' ? 'border-[#0c1d1a]' : 'border-[#111827]';
-            const gradCls = mode === 'Arbeit' ? 'btn-grad-arbeit' : 'btn-grad-privat';
+            const isNerdy = mode === 'Nerdy';
+            const borderCol = isNerdy ? 'border-[#211a12]' : (mode === 'Arbeit' ? 'border-[#0c1d1a]' : 'border-[#111827]');
+            const gradCls = isNerdy ? 'btn-grad-nerdy' : (mode === 'Arbeit' ? 'btn-grad-arbeit' : 'btn-grad-privat');
+            const idleDotCls = isNerdy ? 'w-2.5 h-2.5 rounded-full bg-[#8a7256]' : 'w-2.5 h-2.5 rounded-full bg-slate-500';
+            const idleTextCls = isNerdy
+                ? 'text-xs font-bold uppercase tracking-wider text-[#b89f80]'
+                : 'text-xs font-bold uppercase tracking-wider text-slate-400';
 
             if (recording) {
                 btn.className = `relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-rose-600 to-orange-500 text-white shadow-2xl shadow-rose-600/50 flex flex-col items-center justify-center scale-105 border-4 ${borderCol} transition-all`;
@@ -1299,9 +1450,9 @@
                 icon.className = 'fa-solid fa-microphone text-3xl sm:text-4xl mb-1';
                 label.textContent = 'Start';
                 pulse.classList.add('hidden');
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+                dot.className = idleDotCls;
                 status.textContent = 'Bereit zum Einsprechen';
-                status.className = 'text-xs font-bold uppercase tracking-wider text-slate-400';
+                status.className = idleTextCls;
             }
         }
 
@@ -1316,6 +1467,7 @@
 
         function updateSyncBadge(status) {
             const badge = document.getElementById('sync-badge');
+            if (!badge) return;
             if (status === 'live') {
                 badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap';
                 badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Live';
@@ -1353,7 +1505,7 @@
             }
 
             const icon = document.getElementById('sync-icon');
-            icon.classList.add('fa-spin');
+            if (icon) icon.classList.add('fa-spin');
             updateSyncBadge('loading');
 
             try {
@@ -1374,7 +1526,7 @@
                 updateSyncBadge('local');
                 if (showMsg) showToast('Google Drive gerade nicht erreichbar.', 'error');
             } finally {
-                icon.classList.remove('fa-spin');
+                if (icon) icon.classList.remove('fa-spin');
             }
         }
 
@@ -1385,7 +1537,9 @@
             const cleanText = (text || '').trim();
             if (!cleanText) return;
 
-            const targetMode = categoryMode || currentMode;
+            const targetMode = normalizeCategory(categoryMode || currentMode);
+            const sheetCategory = getSheetCategoryValue(targetMode);
+            const displayLabel = getCategoryDisplayLabel(targetMode);
             const box = document.getElementById(`transcript-box-${targetMode}`);
             if (box) box.value = '';
 
@@ -1396,7 +1550,7 @@
                            ' • ' +
                            now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr',
                 text: cleanText,
-                category: targetMode
+                category: sheetCategory
             };
 
             notes.unshift(newNote);
@@ -1421,14 +1575,14 @@
                     const data = await resp.json();
                     if (data.status === 'ok') {
                         updateSyncBadge('live');
-                        showToast(`Gespeichert (${targetMode === 'Arbeit' ? 'Geschäftlich' : 'Privat'})`, 'success');
+                        showToast(`Gespeichert (${displayLabel})`, 'success');
                         return;
                     }
                 } catch (err) {
                     updateSyncBadge('local');
                 }
             }
-            showToast('Lokal gespeichert', 'success');
+            showToast(`Lokal gespeichert (${displayLabel})`, 'success');
         }
 
         async function deleteNote(id) {
@@ -1461,13 +1615,13 @@
         }
 
         function copyAllNotes(mode) {
-            const targetMode = mode || currentMode;
-            const filtered = notes.filter(n => (n.category || 'Privat') === targetMode);
+            const targetMode = normalizeCategory(mode || currentMode);
+            const filtered = notes.filter(n => normalizeCategory(n.category) === targetMode);
             if (filtered.length === 0) {
                 showToast('Keine Notizen in diesem Bereich.', 'info');
                 return;
             }
-            const label = targetMode === 'Arbeit' ? 'Geschäftlich' : 'Privat';
+            const label = getCategoryDisplayLabel(targetMode);
             const allText = filtered.map(n => `[${n.timestamp} • ${label}]\n${n.text}`).join('\n\n---\n\n');
             copyToClipboard(allText);
             showToast('Alle Notizen kopiert!', 'success');
@@ -1493,7 +1647,8 @@
             if (!list || !empty || !count) return;
 
             const isBiz = mode === 'Arbeit';
-            const filtered = notes.filter(n => (n.category || 'Privat') === mode);
+            const isNerdy = mode === 'Nerdy';
+            const filtered = notes.filter(n => normalizeCategory(n.category) === mode);
             count.textContent = filtered.length;
 
             if (filtered.length === 0) {
@@ -1503,12 +1658,15 @@
             }
 
             empty.classList.add('hidden');
-            const cardCls = isBiz ? 'card-arbeit border-l-4 border-l-emerald-500' : 'card-privat border-l-4 border-l-indigo-500';
-            const timeCls = isBiz ? 'text-emerald-300' : 'text-indigo-300';
-            const badgeClass = isBiz
-                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35';
-            const badgeLabel = isBiz ? 'Geschäftlich' : 'Privat';
+            const cardCls = isNerdy
+                ? 'card-nerdy border-l-4 border-l-[#c88d48]'
+                : (isBiz ? 'card-arbeit border-l-4 border-l-emerald-500' : 'card-privat border-l-4 border-l-indigo-500');
+            const timeCls = isNerdy ? 'text-[#e6c294]' : (isBiz ? 'text-emerald-300' : 'text-indigo-300');
+            const badgeClass = isNerdy
+                ? 'bg-[#c88d48]/15 text-[#e6c294] border-[#c88d48]/40'
+                : (isBiz ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35');
+            const badgeLabel = getCategoryDisplayLabel(mode);
+            const textCls = isNerdy ? 'text-[#fdf6ec]' : 'text-slate-100';
 
             list.innerHTML = filtered.map(note => `
                 <div class="${cardCls} rounded-2xl p-4 sm:p-5 shadow-md">
@@ -1530,7 +1688,7 @@
                             </button>
                         </div>
                     </div>
-                    <p class="text-sm sm:text-base text-slate-100 leading-relaxed whitespace-pre-line">${escapeHTML(note.text)}</p>
+                    <p class="text-sm sm:text-base ${textCls} leading-relaxed whitespace-pre-line">${escapeHTML(note.text)}</p>
                 </div>
             `).join('');
         }
@@ -1538,6 +1696,7 @@
         function renderNotes() {
             renderNotesForMode('Privat');
             renderNotesForMode('Arbeit');
+            renderNotesForMode('Nerdy');
         }
 
         // ==========================================
@@ -1667,6 +1826,7 @@
             const toast = document.getElementById('toast');
             const icon = document.getElementById('toast-icon');
             const text = document.getElementById('toast-msg');
+            if (!toast || !icon || !text) return;
 
             text.textContent = msg;
             if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
@@ -1696,7 +1856,7 @@
 
         window.addEventListener('load', () => {
             loadLocalNotes();
-            setMode('Privat');
+            setMode('Arbeit', false);
             updateEngineSubtitle();
             initInteractivePageSlide();
             syncWithDrive(false);
